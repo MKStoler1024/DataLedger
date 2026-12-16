@@ -132,15 +132,18 @@ fun LedgerApp(vm: LedgerViewModel) {
             composable(Dest.Settings.route) {
                 val plans by vm.plans.collectAsStateWithLifecycle()
                 val aiConfig by vm.aiConfig.collectAsStateWithLifecycle()
+                val aiModels by vm.aiModels.collectAsStateWithLifecycle()
                 val uiConfig by vm.uiConfig.collectAsStateWithLifecycle()
                 val scheduleConfig by vm.scheduleConfig.collectAsStateWithLifecycle()
                 SettingsScreen(
                     plans = plans,
                     aiConfig = aiConfig,
+                    aiModels = aiModels,
                     uiConfig = uiConfig,
                     scheduleConfig = scheduleConfig,
                     onUpdatePlan = vm::updatePlan,
                     onUpdateAiConfig = vm::updateAiConfig,
+                    onFetchModels = vm::fetchModels,
                     onUpdateUiConfig = vm::updateUiConfig,
                     onUpdateScheduleConfig = vm::updateScheduleConfig,
                     onTestScheduledQuery = vm::runScheduledQueryNow,

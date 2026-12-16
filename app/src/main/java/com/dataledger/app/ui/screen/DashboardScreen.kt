@@ -67,6 +67,7 @@ import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
 import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatMinutes
+import com.dataledger.app.ui.util.sizeTexts
 
 // TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api
 @OptIn(ExperimentalMaterial3Api::class)
@@ -384,20 +385,21 @@ private fun HeroCard(
     val spacing = LocalSpacing.current
     val isVoice = category == UsageCategory.VOICE
     val isOther = category == UsageCategory.SMS || category == UsageCategory.BROADBAND
+    val size = sizeTexts(totalMB, usedMB)
     val mainText = when {
         isOther -> "—"
         isVoice -> formatMinutes((voiceTotal - voiceUsed).coerceAtLeast(0.0))
-        else -> formatMB(remainingMB)
+        else -> size.remaining
     }
     val usedText = when {
         isOther -> "—"
         isVoice -> formatMinutes(voiceUsed)
-        else -> formatMB(usedMB)
+        else -> size.used
     }
     val totalText = when {
         isOther -> "—"
         isVoice -> formatMinutes(voiceTotal)
-        else -> formatMB(totalMB)
+        else -> size.total
     }
     val progress = when {
         isOther -> 0f
@@ -516,7 +518,8 @@ private fun CarrierSummaryCard(
                 }
             }
             if (s.totalMB > 0) {
-                Text("${formatMB(s.remainingMB)} 剩余", style = MaterialTheme.typography.headlineMedium)
+                val size = sizeTexts(s.totalMB, s.usedMB)
+                Text("${size.remaining} 剩余", style = MaterialTheme.typography.headlineMedium)
                 LinearProgressIndicator(
                     progress = { (s.usedMB / s.totalMB).coerceIn(0.0, 1.0).toFloat() },
                     modifier = Modifier
@@ -525,7 +528,7 @@ private fun CarrierSummaryCard(
                         .semantics { contentDescription = "${dashboard.carrier.displayName}套餐已用比例" },
                 )
                 Text(
-                    text = "已用 ${formatMB(s.usedMB)} / 总量 ${formatMB(s.totalMB)}",
+                    text = "已用 ${size.used} / 总量 ${size.total}",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

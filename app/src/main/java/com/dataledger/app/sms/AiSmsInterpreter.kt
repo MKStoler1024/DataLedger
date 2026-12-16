@@ -53,6 +53,38 @@ object AiSmsInterpreter {
         return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
     }
 
+    /** 拉取模型列表（OpenAI 兼容 GET /models） */
+    fun fetchModels(baseUrl: String, apiKey: String): Result<List<String>> = runCatching {
+        if (apiKey.isBlank()) error("缺少 API Key")
+        val base = baseUrl.trim().trimEnd('/').removeSuffix("/chat/completions").trimEnd('/')
+        val conn = (URL("$base/models").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = CONNECT_TIMEOUT_MS
+            readTimeout = READ_TIMEOUT_MS
+            setRequestProperty("Authorization", "Bearer $apiKey")
+        }
+        try {
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty().take(MAX_RESPONSE_CHARS)
+            if (code !in 200..299) error("HTTP $code")
+            val arr = JSONObject(text).optJSONArray("data") ?: error("响应缺少 data")
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }
+            }.distinct().sorted()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** 优先天翼（Xing / TeleAI）模型以节省费用，否则取第一个 */
+    fun pickPreferredModel(models: List<String>): String? =
+        models.firstOrNull {
+            it.contains("Xing", ignoreCase = true) ||
+                it.contains("TeleAI", ignoreCase = true) ||
+                it.contains("天翼")
+        } ?: models.firstOrNull()
+
     suspend fun interpret(
         config: AiConfig,
         carrier: Carrier,

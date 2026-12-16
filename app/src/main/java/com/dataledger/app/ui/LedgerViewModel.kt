@@ -16,6 +16,7 @@ import com.dataledger.app.data.LedgerState
 import com.dataledger.app.ledger.LedgerEngine
 import com.dataledger.app.monitor.LocalUsageReader
 import com.dataledger.app.monitor.LocalUsageResult
+import com.dataledger.app.sms.AiSmsInterpreter
 import com.dataledger.app.sms.QueryScheduler
 import com.dataledger.app.sms.SmsQuery
 import kotlinx.coroutines.Dispatchers
@@ -78,6 +79,27 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     val aiConfig: StateFlow<AiConfig> =
         repo.state.map { it.aiConfig }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiConfig())
+
+    private val _aiModels = MutableStateFlow<List<String>>(emptyList())
+    val aiModels: StateFlow<List<String>> = _aiModels.asStateFlow()
+
+    /** 拉取模型列表；若当前模型不在列表里，优先选天翼（Xing）模型 */
+    fun fetchModels(baseUrl: String, apiKey: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            AiSmsInterpreter.fetchModels(baseUrl, apiKey)
+                .onSuccess { list ->
+                    _aiModels.value = list
+                    _messages.tryEmit("获取到 ${list.size} 个模型")
+                    val cfg = repo.state.value.aiConfig
+                    if (list.isNotEmpty() && (cfg.model.isBlank() || cfg.model !in list)) {
+                        AiSmsInterpreter.pickPreferredModel(list)?.let { picked ->
+                            repo.updateAiConfig(cfg.copy(model = picked))
+                        }
+                    }
+                }
+                .onFailure { _messages.tryEmit("获取模型失败：${it.message ?: "请检查地址与 Key"}") }
+        }
+    }
 
     val uiConfig: StateFlow<UiConfig> =
         repo.state.map { it.uiConfig }

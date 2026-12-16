@@ -129,8 +129,8 @@ data class ScheduleConfig(
  */
 data class AiConfig(
     val enabled: Boolean = false,
-    val baseUrl: String = "https://api.openai.com/v1",
-    val model: String = "",
+    val baseUrl: String = "https://api-maas.teleai.com.cn/v1",
+    val model: String = "Xing4.1-Preview",
     val apiKey: String = "",
     /** 是否让 AI 输出配文提示 */
     val hintEnabled: Boolean = true,

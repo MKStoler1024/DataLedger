@@ -68,10 +68,12 @@ import java.time.ZoneOffset
 fun SettingsScreen(
     plans: Map<Carrier, PlanConfig>,
     aiConfig: AiConfig,
+    aiModels: List<String>,
     uiConfig: UiConfig,
     scheduleConfig: ScheduleConfig,
     onUpdatePlan: (PlanConfig) -> Unit,
     onUpdateAiConfig: (AiConfig) -> Unit,
+    onFetchModels: (String, String) -> Unit,
     onUpdateUiConfig: (UiConfig) -> Unit,
     onUpdateScheduleConfig: (ScheduleConfig) -> Unit,
     onTestScheduledQuery: () -> Unit,
@@ -122,7 +124,12 @@ fun SettingsScreen(
                 }
             }
             item(key = "ai-section", contentType = "ai") {
-                AiSettingsSection(config = aiConfig, onSave = onUpdateAiConfig)
+                AiSettingsSection(
+                    config = aiConfig,
+                    models = aiModels,
+                    onFetchModels = onFetchModels,
+                    onSave = onUpdateAiConfig,
+                )
             }
             item(key = "plan-title", contentType = "title") {
                 Column {
@@ -426,7 +433,12 @@ private fun ResetDayPickerDialog(
 }
 
 @Composable
-private fun AiSettingsSection(config: AiConfig, onSave: (AiConfig) -> Unit) {
+private fun AiSettingsSection(
+    config: AiConfig,
+    models: List<String>,
+    onFetchModels: (String, String) -> Unit,
+    onSave: (AiConfig) -> Unit,
+) {
     val spacing = LocalSpacing.current
     var enabled by remember(config) { mutableStateOf(config.enabled) }
     var baseUrl by remember(config) { mutableStateOf(config.baseUrl) }
@@ -449,7 +461,7 @@ private fun AiSettingsSection(config: AiConfig, onSave: (AiConfig) -> Unit) {
             value = baseUrl,
             onValueChange = { baseUrl = it },
             label = { Text("API 地址（OpenAI 兼容）") },
-            supportingText = { Text("例：https://api.openai.com/v1，自动补 /chat/completions") },
+            supportingText = { Text("天翼：https://api-maas.teleai.com.cn/v1") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -460,6 +472,31 @@ private fun AiSettingsSection(config: AiConfig, onSave: (AiConfig) -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
+        OutlinedButton(
+            onClick = { onFetchModels(baseUrl.trim(), apiKey.trim()) },
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text("获取模型列表") }
+        if (models.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                items(models, key = { it }) { name ->
+                    val selected = model == name
+                    FilterChip(
+                        selected = selected,
+                        onClick = { model = name },
+                        label = { Text(name) },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                )
+                            }
+                        } else null,
+                    )
+                }
+            }
+        }
         OutlinedTextField(
             value = apiKey,
             onValueChange = { apiKey = it },
@@ -513,10 +550,12 @@ private fun SettingsPreview() {
         SettingsScreen(
             plans = mapOf(Carrier.TELECOM to PlanConfig(Carrier.TELECOM, 1)),
             aiConfig = AiConfig(),
+            aiModels = emptyList(),
             uiConfig = UiConfig(),
             scheduleConfig = ScheduleConfig(),
             onUpdatePlan = {},
             onUpdateAiConfig = {},
+            onFetchModels = { _, _ -> },
             onUpdateUiConfig = {},
             onUpdateScheduleConfig = {},
             onTestScheduledQuery = {},

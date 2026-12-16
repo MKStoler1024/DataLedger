@@ -56,6 +56,7 @@ import com.dataledger.app.ui.theme.LocalSpacing
 import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatMinutes
 import com.dataledger.app.ui.util.formatTimestamp
+import com.dataledger.app.ui.util.sizeTexts
 import kotlinx.coroutines.delay
 
 /** 权限与 SIM 检测壳：按 SIM/号段自动识别运营商；双卡可选发送 SIM */
@@ -357,17 +358,18 @@ private fun QueryScaffold(
 private fun QueryResultCard(snapshot: UsageSnapshot) {
     val spacing = LocalSpacing.current
     val summary = remember(snapshot) { LedgerEngine().summarize(snapshot, 0.0) }
+    val size = sizeTexts(summary.totalMB, summary.usedMB)
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(spacing.lg),
             verticalArrangement = Arrangement.spacedBy(spacing.xs),
         ) {
             Text(
-                text = "剩余 ${formatMB(summary.remainingMB)}",
+                text = "剩余 ${size.remaining}",
                 style = MaterialTheme.typography.titleLarge,
             )
             Text(
-                text = "已用 ${formatMB(summary.usedMB)} / 总量 ${formatMB(summary.totalMB)}",
+                text = "已用 ${size.used} / 总量 ${size.total}",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
