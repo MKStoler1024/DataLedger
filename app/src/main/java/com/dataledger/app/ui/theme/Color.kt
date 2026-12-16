@@ -4,11 +4,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-/**
- * 静态回退配色。
- * 来源：Material Theme Builder 基线紫色种子（#6750A4）导出的官方角色值。
- * 仅在主题层出现；组件层只用 MaterialTheme.colorScheme 语义角色（android-ui-rules C1）。
- */
+/** 静态回退配色（Material Theme Builder 基线种子 #6750A4），仅主题层使用 */
 
 internal val LightColors = lightColorScheme(
     primary = Color(0xFF6750A4),

@@ -72,11 +72,7 @@ import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatTimestamp
 import kotlinx.coroutines.launch
 
-/**
- * 「监控」页：
- * 1) 本机系统移动流量（NetworkStatsManager，需「使用情况访问」权限）+ App 用量排行；
- * 2) 套餐外购买记录（手动记账）。
- */
+/** 「监控」页：本机系统流量 + App 排行 + 套餐外购买记录 */
 // TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

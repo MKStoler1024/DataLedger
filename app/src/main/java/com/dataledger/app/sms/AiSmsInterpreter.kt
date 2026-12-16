@@ -11,9 +11,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * 调用用户配置的 OpenAI 兼容 chat/completions 接口解析短信。
- * 任何网络/鉴权/格式错误都返回 null，由调用方回退到本地 SmsParser（不阻塞记账）。
- * 运行在 WorkManager Worker 中（不在广播接收器里），因此超时可以放宽到 60 秒。
+ * OpenAI 兼容 chat/completions 解析短信。失败返回 null，由调用方回退本地 SmsParser。
+ * 运行在 Worker 中，超时 60s。
  */
 object AiSmsInterpreter {
     private const val TAG = "DataLedger"

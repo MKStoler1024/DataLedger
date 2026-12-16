@@ -31,10 +31,7 @@ sealed interface LocalUsageResult {
     data class Error(val message: String) : LocalUsageResult
 }
 
-/**
- * 本机系统流量统计（「使用情况访问」权限 + NetworkStatsManager）。
- * 与运营商短信口径互为交叉验证：运营商侧是本账期套餐余量，这里是本机系统侧移动数据消耗。
- */
+/** 本机系统流量统计（NetworkStatsManager，需「使用情况访问」权限） */
 object LocalUsageReader {
 
     fun hasUsageAccess(context: Context): Boolean {

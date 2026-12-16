@@ -37,12 +37,7 @@ data class CarrierDashboard(
     val simSubId: Int? = null,
 )
 
-/**
- * 账本引擎（纯计算，可单测）：
- * - 账期按「归零日」划分：resetDay 之前仍属上一账期，到达归零日自动进入新账期（等价于每月归零）。
- * - 结转识别来自短信里的「(上月结转)」标记，而不是自行猜测。
- * - 套餐外购买来自购买确认短信或手动记录的流水，按账期累计。
- */
+/** 账本引擎（纯计算）：账期按归零日划分；结转来自短信标记；购买按账期累计 */
 class LedgerEngine {
 
     fun currentPeriod(now: Long, resetDay: Int): String {
@@ -100,10 +95,7 @@ class LedgerEngine {
         )
     }
 
-    /**
-     * 所有运营商仪表盘数据；按 (运营商, subscriptionId) 分组，双卡同一运营商不会互相覆盖。
-     * 无快照的运营商仍返回一条 snapshot=null 的占位（调用方自行过滤）。
-     */
+    /** 所有运营商仪表盘数据；按 (运营商, subscriptionId) 分组，双卡同运营商不互覆 */
     fun dashboard(state: LedgerState, now: Long): List<CarrierDashboard> =
         Carrier.entries.flatMap { carrier ->
             val plan = state.plan(carrier)

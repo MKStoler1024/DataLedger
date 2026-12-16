@@ -6,10 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/**
- * 进程内单例仓库：ViewModel 与 SmsReceiver 共用同一实例，避免并发写丢数据。
- * 所有写操作同步执行并落盘（数据量小）。
- */
+/** 进程内单例仓库：ViewModel 与 Worker 共用，写操作同步落盘 */
 class LedgerRepository private constructor(context: Context) {
     private val store = LedgerStore(context)
     private val lock = Any()
@@ -24,10 +21,7 @@ class LedgerRepository private constructor(context: Context) {
         }
     }
 
-    /**
-     * 短信到达：按运营商 + 账期覆盖保存快照（每次查询回的是「累计已使用」，不能累加）；
-     * 购买确认与话费余额记为事件流水。
-     */
+    /** 短信到达：按运营商+账期+卡覆盖快照；购买/余额记流水 */
     fun ingestSms(
         carrier: Carrier,
         parsed: SmsParseResult,

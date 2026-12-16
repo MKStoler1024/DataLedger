@@ -5,10 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * 间距 token（spacing.md：8dp 基线，space25=2 / 50=4 / 100=8 / 150=12 / 200=16 / 300=24 / 400=32）。
- * 用 CompositionLocal 提供，不在组件里写临时数值（14/18/22 等）。
- */
+/** 间距 token（8dp 基线：2/4/8/12/16/24/32），CompositionLocal 提供 */
 @Immutable
 data class AppSpacing(
     val xxs: Dp = 2.dp,

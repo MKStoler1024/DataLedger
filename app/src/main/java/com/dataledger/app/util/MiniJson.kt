@@ -1,10 +1,6 @@
 package com.dataledger.app.util
 
-/**
- * 极简 JSON 解析器（纯 Kotlin，无 Android 依赖）。
- * 仅用于解析 AI 返回的标准化 JSON，便于在 JVM 单测里验证；完整
- * 功能（写入/通用读写）仍用 Android 自带 org.json。
- */
+/** 纯 Kotlin 迷你 JSON 解析（用于 AI 输出，可单测） */
 object MiniJson {
 
     sealed interface Value

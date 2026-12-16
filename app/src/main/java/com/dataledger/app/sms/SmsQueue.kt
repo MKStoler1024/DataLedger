@@ -13,10 +13,7 @@ data class PendingSms(
     val subId: Int? = null,
 )
 
-/**
- * 短信待处理队列：BroadcastReceiver 里只做几次毫秒级文件操作 + 入队，
- * 真正的 AI 网络调用放到 WorkManager Worker 里执行，避免广播 10s 超时 ANR。
- */
+/** 短信待处理队列：接收器入队，Worker 消费（避免广播 10s ANR） */
 object SmsQueue {
     private const val FILE_NAME = "sms_queue.json"
 

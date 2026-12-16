@@ -18,12 +18,10 @@ enum class Carrier(
 }
 
 /**
- * 运营商短信里的一条套餐资源。
- * 电信「108」回复示例：
- *  5G畅享59元套餐:国内通话总量200分钟已使用0分钟;
- *  手机上网国内流量(09)总量6224.05MB已使用0.00(上月结转)MB;
- *  …
- * packageName = 套餐/流量包名；resource = 资源名（含方向/编号）；isCarryover = 是否「上月结转」。
+ * 一条套餐资源。电信 108 示例：
+ * 5G畅享59元套餐:国内通话总量200分钟已使用0分钟;
+ * 手机上网国内流量(09)总量6224.05MB已使用0.00(上月结转)MB;
+ * packageName=套餐/流量包名；isCarryover=是否「上月结转」。
  */
 data class QuotaItem(
     val packageName: String,

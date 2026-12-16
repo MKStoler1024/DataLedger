@@ -9,12 +9,7 @@ import android.util.Log
 import com.dataledger.app.data.Carrier
 
 /**
- * 主动短信查询。指令（公开核实）：
- * - 电信 108 → 10001（套餐余量）；102 → 10001（话费）
- * - 移动 CXLL → 10086；CXHF → 10086
- * - 联通 CXLL → 10010；CXYE → 10010
- *
- * 双卡：subId 非空时使用对应卡的 SmsManager 发送（createForSubscriptionId）。
+ * 发送查询指令。双卡时 subId 非空用对应卡的 SmsManager。
  */
 object SmsQuery {
     private const val TAG = "DataLedger"

@@ -5,10 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/**
- * 轻量 JSON 文件持久化（不引入 KSP/Room 插件，版本依赖更少）。
- * 写入采用 tmp + rename，损坏时回退为空账本。
- */
+/** JSON 文件持久化：tmp+rename 写入，损坏回退空账本 */
 class LedgerStore(context: Context) {
     private val file = File(context.applicationContext.filesDir, "ledger.json")
 

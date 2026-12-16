@@ -58,12 +58,7 @@ import com.dataledger.app.ui.util.formatMinutes
 import com.dataledger.app.ui.util.formatTimestamp
 import kotlinx.coroutines.delay
 
-/**
- * 权限与 SIM 检测壳：
- * - 根据 SIM 卡信息（运营商名/MCC-MNC）或本机号段自动判断运营商；
- * - 双卡时可选发送 SIM（默认选与运营商匹配的那张）；
- * - 未授权时请求短信 + 通话状态（读取 SIM）权限。
- */
+/** 权限与 SIM 检测壳：按 SIM/号段自动识别运营商；双卡可选发送 SIM */
 @Composable
 fun QueryScreen(
     onSend: (Carrier, String, Int?) -> Unit,

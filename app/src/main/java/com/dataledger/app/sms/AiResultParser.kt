@@ -5,14 +5,8 @@ import com.dataledger.app.data.QuotaItem
 import com.dataledger.app.util.MiniJson
 
 /**
- * 把 AI 返回的标准化 JSON 转成 SmsParseResult。
- * 严格校验：数字必须有限且非负；items 必须给出 total/used；无效条目丢弃；
- * 若 AI 输出里没有任何有效数据则返回 null（调用方回退到本地规则解析）。
- *
- * AI 输出约定（与 AiSmsInterpreter 的系统提示一致）：
- * {"phone_number":"...","balance_yuan":1.2,
- *  "items":[{"package_name":"","resource":"","unit":"MB","total":0,"used":0,"is_carryover":false,"is_voice":false}],
- *  "purchase":{"detected":false,"mb":0},"hint":"..."}
+ * AI 标准化 JSON → SmsParseResult。严格校验：数字非负有限，无效条目丢弃，全无效返回 null。
+ * 输出约定：{"phone_number","balance_yuan","items":[{package_name,resource,unit,total,used,is_carryover,is_voice}],"purchase":{detected,mb},"hint"}
  */
 object AiResultParser {
 

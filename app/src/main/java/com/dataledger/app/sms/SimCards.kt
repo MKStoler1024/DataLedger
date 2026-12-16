@@ -14,11 +14,7 @@ data class SimCard(
     val iccid: String? = null,
 )
 
-/**
- * SIM 卡与运营商的自动识别（双卡支持的基础）：
- * - 从 SubscriptionManager 读取卡槽、subId、运营商名与 MCC/MNC；
- * - 号码号段（前 3 位）作为兜底判断（携号转网/虚拟运营商可能不准，以 SIM 信息为准）。
- */
+/** SIM 卡与运营商识别（双卡基础）：运营商名/MCC-MNC/号段 */
 object SimCards {
 
     fun active(context: Context): List<SimCard> {
@@ -95,10 +91,7 @@ object SimCards {
     }
 
     /**
-     * 给「双卡改造前」的旧快照（subId=null）推断归属 SIM：
-     * 1) 快照里有手机号 → 与各卡本机号比对（需 READ_PHONE_STATE，部分机型读不到号码）；
-     * 2) 该运营商只匹配到一张 SIM → 直接归属它；
-     * 3) 否则返回 null（首页归入「未区分」组，绝不丢弃）。
+     * 旧快照（subId=null）归属推断：手机号匹配 → 唯一同运营商卡 → 默认短信 SIM → 同运营商首卡；都不行返回 null。
      */
     fun matchSnapshot(context: Context, carrier: Carrier, phoneNumber: String?): Int? {
         val sims = active(context)

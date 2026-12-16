@@ -68,7 +68,7 @@ import com.dataledger.app.ui.theme.LocalSpacing
 import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatMinutes
 
-// TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api（知识库版本快照 2026-12-07）
+// TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(

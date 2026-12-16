@@ -10,10 +10,7 @@ import androidx.work.WorkManager
 
 /**
  * 运营商回复短信入口（10001 / 10086 / 10010）。
- *
- * BroadcastReceiver 有约 10 秒的 ANR 超时，绝不能在 onReceive/goAsync 里等 AI 网络请求；
- * 这里只做：按发件人拼接长短信分片 → 写入待处理队列 → 入队 WorkManager → 立即返回。
- * AI 解析在 SmsProcessWorker 中执行（失败回退本地规则）。
+ * 只做：拼接分片 → 入队 SmsQueue → 入队 WorkManager（广播约 10s 会 ANR，AI 解析不能放这里）。
  */
 class SmsReceiver : BroadcastReceiver() {
 

@@ -12,12 +12,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * 单一主题入口（material-theme.md / compose-coding-rules C1-C3）。
- * 三条路径：动态取色（API 31+ 且开启）/ 静态浅色 / 静态深色；
- * MaterialTheme 外层有 Surface，深色主题下背景正确。
- * 字体使用 M3 默认 Typography，不逐档覆盖。
- */
+/** 单一主题入口：动态取色 / 浅色 / 深se 三路径，外层 Surface */
 @Composable
 fun DataLedgerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

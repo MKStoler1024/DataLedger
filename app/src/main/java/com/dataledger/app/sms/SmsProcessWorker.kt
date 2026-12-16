@@ -8,10 +8,7 @@ import com.dataledger.app.data.Carrier
 import com.dataledger.app.data.LedgerRepository
 import com.dataledger.app.ledger.LedgerEngine
 
-/**
- * 后台处理待解析短信：AI（若启用）→ 失败回退本地规则 → 按账期覆盖快照/事件流水。
- * 运行在 WorkManager 的工作线程上，可长时间等待 AI 接口，不会再触发广播 ANR。
- */
+/** 后台解析待处理短信：AI（若启用）→ 回退本地规则 → 落账 + 通知 */
 class SmsProcessWorker(
     appContext: Context,
     params: WorkerParameters,

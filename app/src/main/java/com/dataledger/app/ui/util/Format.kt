@@ -17,7 +17,7 @@ fun formatMinutes(minutes: Double): String =
 
 fun formatYuan(yuan: Double): String = String.format(Locale.US, "%.2f 元", yuan)
 
-// DateTimeFormatter 线程安全，顶层常量；不在 composition 里创建（compose-coding-rules P1）
+// 顶层常量，线程安全
 private val timeFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault())
 
