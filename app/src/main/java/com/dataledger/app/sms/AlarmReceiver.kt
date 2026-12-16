@@ -16,7 +16,12 @@ class AlarmReceiver : BroadcastReceiver() {
         val wake = (app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
             .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "DataLedger:alarm")
         wake.acquire(10_000)
+        val scheduled = intent.getLongExtra(QueryScheduler.EXTRA_SCHEDULED, 0L)
         try {
+            if (!QueryScheduler.claim(app, scheduled)) {
+                DiagLog.i("Alarm", "重复触发($scheduled)，忽略")
+                return
+            }
             val config = LedgerRepository.get(app).state.value.scheduleConfig
             DiagLog.i("Alarm", "定时到点 enabled=${config.enabled} times=${config.times}")
             val request = OneTimeWorkRequestBuilder<ScheduledQueryWorker>()

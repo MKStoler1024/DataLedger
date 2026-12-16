@@ -112,15 +112,6 @@ fun SettingsScreen(
                     AppearanceSection(config = uiConfig, onUpdate = onUpdateUiConfig)
                 }
             }
-            item(key = "schedule", contentType = "section") {
-                SettingsCard("定时查询") {
-                    ScheduleSection(
-                        config = scheduleConfig,
-                        onUpdate = onUpdateScheduleConfig,
-                        onTest = onTestScheduledQuery,
-                    )
-                }
-            }
             item(key = "ai", contentType = "section") {
                 SettingsCard("AI 短信解析") {
                     AiSettingsSection(

@@ -93,7 +93,11 @@ class LedgerStore(context: Context) {
         })
         root.put("schedule", JSONObject().apply {
             put("enabled", state.scheduleConfig.enabled)
+            put("type", state.scheduleConfig.type.name)
             put("times", JSONArray(state.scheduleConfig.times))
+            put("daysOfWeek", JSONArray(state.scheduleConfig.daysOfWeek.sorted()))
+            put("startTimeMs", state.scheduleConfig.startTimeMs?.let { it } ?: JSONObject.NULL)
+            put("intervalMinutes", state.scheduleConfig.intervalMinutes)
             put("carrier", state.scheduleConfig.carrier.name)
             put("notifyOnComplete", state.scheduleConfig.notifyOnComplete)
             put("subId", state.scheduleConfig.subId?.let { it } ?: JSONObject.NULL)
@@ -180,9 +184,15 @@ class LedgerStore(context: Context) {
         val scheduleConfig = root.optJSONObject("schedule")?.let { s ->
             ScheduleConfig(
                 enabled = s.optBoolean("enabled", false),
+                type = runCatching { ScheduleType.valueOf(s.optString("type", "FIXED_TIME")) }.getOrDefault(ScheduleType.FIXED_TIME),
                 times = s.optJSONArray("times")?.let { arr ->
                     (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
                 } ?: emptyList(),
+                daysOfWeek = s.optJSONArray("daysOfWeek")?.let { arr ->
+                    (0 until arr.length()).map { i -> arr.optInt(i) }.toSet()
+                } ?: emptySet(),
+                startTimeMs = if (s.isNull("startTimeMs")) null else s.optLong("startTimeMs"),
+                intervalMinutes = s.optInt("intervalMinutes", 360),
                 carrier = runCatching { Carrier.valueOf(s.optString("carrier", "TELECOM")) }.getOrDefault(Carrier.TELECOM),
                 notifyOnComplete = s.optBoolean("notifyOnComplete", true),
                 subId = if (s.isNull("subId")) null else s.optInt("subId"),

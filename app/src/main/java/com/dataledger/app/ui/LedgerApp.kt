@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalance
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
@@ -37,6 +39,7 @@ import com.dataledger.app.data.RecordKind
 import com.dataledger.app.ui.screen.DashboardScreen
 import com.dataledger.app.ui.screen.LedgerScreen
 import com.dataledger.app.ui.screen.QueryScreen
+import com.dataledger.app.ui.screen.ScheduleScreen
 import com.dataledger.app.ui.screen.SettingsScreen
 
 private enum class Dest(
@@ -47,6 +50,7 @@ private enum class Dest(
 ) {
     Dashboard("dashboard", "账本", Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance),
     Query("query", "查询", Icons.Filled.Search, Icons.Outlined.Search),
+    Schedule("schedule", "定时", Icons.Filled.Alarm, Icons.Outlined.Alarm),
     Monitor("monitor", "监控", Icons.Filled.DataUsage, Icons.Outlined.DataUsage),
     Settings("settings", "设置", Icons.Filled.Settings, Icons.Outlined.Settings),
 }
@@ -113,6 +117,14 @@ fun LedgerApp(vm: LedgerViewModel) {
                 QueryScreen(
                     onSend = { carrier, command, subId -> vm.sendSms(context, carrier, command, subId) },
                     snapshots = ledger.snapshots,
+                )
+            }
+            composable(Dest.Schedule.route) {
+                val scheduleConfig by vm.scheduleConfig.collectAsStateWithLifecycle()
+                ScheduleScreen(
+                    config = scheduleConfig,
+                    onUpdate = vm::updateScheduleConfig,
+                    onTest = vm::runScheduledQueryNow,
                 )
             }
             composable(Dest.Monitor.route) {

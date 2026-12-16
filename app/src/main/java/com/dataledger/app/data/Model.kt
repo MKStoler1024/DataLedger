@@ -115,10 +115,18 @@ data class UiConfig(
 )
 
 /** 定时查询配置：周期发送查询短信；完成时可按开关发系统通知 */
+enum class ScheduleType { FIXED_TIME, INTERVAL }
+
 data class ScheduleConfig(
     val enabled: Boolean = false,
+    val type: ScheduleType = ScheduleType.FIXED_TIME,
     /** 每天查询时间点，格式 "HH:mm"，可多个 */
     val times: List<String> = emptyList(),
+    /** 星期过滤（ISO：1=周一…7=周日）；空 = 每天 */
+    val daysOfWeek: Set<Int> = emptySet(),
+    /** 间隔模式：首次开始时间（epoch ms）与间隔分钟 */
+    val startTimeMs: Long? = null,
+    val intervalMinutes: Int = 360,
     val carrier: Carrier = Carrier.TELECOM,
     val notifyOnComplete: Boolean = true,
     /** 定时查询使用的 SIM；null = 系统默认卡 */
