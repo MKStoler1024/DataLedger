@@ -51,7 +51,7 @@ class SmsProcessWorker(
 
                 val resetDay = repo.state.value.plan(parsed.carrier).resetDay
                 val periodKey = engine.currentPeriod(sms.receivedAt, resetDay)
-                val isShareReply = sms.body.contains("共享")
+                val isShareReply = parsed.isSharedReply || sms.body.contains("共享")
                 repo.ingestSms(parsed.carrier, parsed, periodKey, sms.receivedAt, sms.subId, merge = isShareReply)
 
                 // 首轮 AI 解析发现共享流量查询提示 → 按设置自动发第二轮查询（移动 GXLL）

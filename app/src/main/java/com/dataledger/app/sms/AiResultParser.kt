@@ -66,6 +66,7 @@ object AiResultParser {
         val hasPurchase = purchaseDetected && purchaseMB != null
         val hint = str(map["hint"])?.trim()?.takeIf { it.isNotEmpty() }
         val shareQueryHint = bool(map["share_query_hint"] ?: map["shareQueryHint"])
+        val isSharedReply = bool(map["is_shared_reply"] ?: map["isSharedReply"])
 
         if (items.isEmpty() && balance == null && !hasPurchase) return null
         return SmsParseResult(
@@ -78,6 +79,7 @@ object AiResultParser {
             purchaseMB = if (hasPurchase) purchaseMB else null,
             aiHint = hint,
             shareQueryHint = shareQueryHint,
+            isSharedReply = isSharedReply,
         )
     }
 }

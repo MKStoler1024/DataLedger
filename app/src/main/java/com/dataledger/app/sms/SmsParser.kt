@@ -16,6 +16,8 @@ data class SmsParseResult(
     val aiHint: String? = null,
     /** AI 判断短信中带有「共享流量查询」提示（如移动 CXLL 回复里的 GXLL 提示） */
     val shareQueryHint: Boolean = false,
+    /** AI 判断这条短信是共享流量查询（GXLL）的回复 */
+    val isSharedReply: Boolean = false,
 )
 
 /**
