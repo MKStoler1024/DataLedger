@@ -62,6 +62,7 @@ import com.dataledger.app.ui.components.EmptyState
 import com.dataledger.app.ui.components.ErrorState
 import com.dataledger.app.ui.components.LoadingView
 import com.dataledger.app.ui.components.QuotaItemRow
+import com.dataledger.app.ui.components.SectionLabel
 import com.dataledger.app.ui.preview.previewCarriers
 import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
@@ -340,14 +341,12 @@ private fun DashboardContent(
                 CarrierSummaryCard(dashboard = dashboard, summary = summary, simLabel = sim)
             }
             item(key = "header-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "header") {
-                Text(
+                SectionLabel(
                     text = buildString {
                         sim?.let { append(it).append(" · ") }
                         append(dashboard.carrier.displayName)
                         append(" · 套餐明细")
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = spacing.sm),
                 )
             }

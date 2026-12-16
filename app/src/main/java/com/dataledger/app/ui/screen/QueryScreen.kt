@@ -179,7 +179,7 @@ private fun QueryScaffold(
         ) {
             item(key = "select-title", contentType = "title") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-                    Text("选择运营商", style = MaterialTheme.typography.titleMedium)
+                    androidx.compose.material3.Text("选择运营商", style = MaterialTheme.typography.titleMedium)
                     if (detectedCarrier != null) {
                         Text(
                             text = "已自动识别：${detectedCarrier.displayName}",
