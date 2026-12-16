@@ -86,6 +86,8 @@ data class LedgerRecord(
     val kind: RecordKind,
     val amount: Double,
     val note: String,
+    /** 关联 SIM 的 subscriptionId（双卡区分；null 表示默认/未知） */
+    val subId: Int? = null,
 )
 
 data class PlanConfig(

@@ -40,7 +40,15 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     init {
         // 应用启动/升级后幂等恢复定时任务（开机由 BootReceiver 再恢复一次）
         viewModelScope.launch(Dispatchers.IO) {
-            QueryScheduler.apply(getApplication<Application>(), repo.state.value.scheduleConfig)
+            val app = getApplication<Application>()
+            QueryScheduler.apply(app, repo.state.value.scheduleConfig)
+            // 旧快照（subId=null）自动归属到匹配的 SIM，避免双卡筛选后变成“谁都不算”
+            repo.state.value.snapshots
+                .filter { it.subId == null }
+                .forEach { snap ->
+                    val subId = com.dataledger.app.sms.SimCards.matchSnapshot(app, snap.carrier, snap.phoneNumber)
+                    if (subId != null) repo.updateSnapshotSubId(snap.id, subId)
+                }
         }
     }
 
@@ -98,6 +106,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
                 getApplication<Application>(),
                 start,
                 now.coerceAtMost(end),
+                sims = com.dataledger.app.sms.SimCards.active(getApplication<Application>()).map { it.subId to it.iccid },
             )
         }
     }
@@ -119,8 +128,8 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun addRecord(carrier: Carrier, kind: RecordKind, amount: Double, note: String) {
-        viewModelScope.launch(Dispatchers.IO) { repo.addRecord(carrier, kind, amount, note) }
+    fun addRecord(carrier: Carrier, kind: RecordKind, amount: Double, note: String, subId: Int? = null) {
+        viewModelScope.launch(Dispatchers.IO) { repo.addRecord(carrier, kind, amount, note, subId = subId) }
     }
 
     fun deleteRecord(record: LedgerRecord) {

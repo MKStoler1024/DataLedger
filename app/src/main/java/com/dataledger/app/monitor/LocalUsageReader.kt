@@ -14,8 +14,19 @@ data class AppUsage(
     val bytes: Long,
 )
 
+/** 单张 SIM 的系统统计用量 */
+data class SimUsage(
+    val subId: Int,
+    val bytes: Long,
+)
+
 sealed interface LocalUsageResult {
-    data class Ok(val totalBytes: Long, val apps: List<AppUsage>) : LocalUsageResult
+    data class Ok(
+        val totalBytes: Long,
+        val apps: List<AppUsage>,
+        /** 分卡用量（双卡且机型支持时才有；单卡为空） */
+        val perSim: List<SimUsage> = emptyList(),
+    ) : LocalUsageResult
     data object NoPermission : LocalUsageResult
     data class Error(val message: String) : LocalUsageResult
 }
@@ -37,7 +48,12 @@ object LocalUsageReader {
     }
 
     @Suppress("DEPRECATION") // NetworkStatsManager.querySummary 只接受 ConnectivityManager.TYPE_MOBILE
-    fun queryMobile(context: Context, start: Long, end: Long): LocalUsageResult {
+    fun queryMobile(
+        context: Context,
+        start: Long,
+        end: Long,
+        sims: List<Pair<Int, String?>> = emptyList(),
+    ): LocalUsageResult {
         if (!hasUsageAccess(context)) return LocalUsageResult.NoPermission
         val nsm = context.getSystemService(NetworkStatsManager::class.java)
             ?: return LocalUsageResult.Error("系统不支持流量统计")
@@ -70,7 +86,32 @@ object LocalUsageReader {
                     AppUsage(pkg, label, bytes)
                 }
                 .sortedByDescending { it.bytes }
-            LocalUsageResult.Ok(totalBytes = apps.sumOf { it.bytes }, apps = apps)
+
+            // 双卡时按 SIM 的 ICCID 分别查询用量（部分机型可能不支持分卡查询，失败则忽略）
+            val perSim = if (sims.size > 1) {
+                sims.mapNotNull { (subId, iccid) ->
+                    val id = iccid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                    val bytes = runCatching {
+                        val s = nsm.querySummary(ConnectivityManager.TYPE_MOBILE, id, start, end)
+                        var total = 0L
+                        val b = NetworkStats.Bucket()
+                        try {
+                            while (s.hasNextBucket()) {
+                                s.getNextBucket(b)
+                                total += b.rxBytes + b.txBytes
+                            }
+                        } finally {
+                            s.close()
+                        }
+                        total
+                    }.getOrNull() ?: return@mapNotNull null
+                    SimUsage(subId, bytes)
+                }
+            } else {
+                emptyList()
+            }
+
+            LocalUsageResult.Ok(totalBytes = apps.sumOf { it.bytes }, apps = apps, perSim = perSim)
         }.getOrElse {
             LocalUsageResult.Error(it.message ?: "读取流量统计失败")
         }

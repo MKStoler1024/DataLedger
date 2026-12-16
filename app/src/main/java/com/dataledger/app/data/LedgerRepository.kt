@@ -83,10 +83,10 @@ class LedgerRepository private constructor(context: Context) {
         s.copy(snapshots = snapshots, records = records)
     }
 
-    fun addRecord(carrier: Carrier, kind: RecordKind, amount: Double, note: String, timestamp: Long = System.currentTimeMillis()) =
+    fun addRecord(carrier: Carrier, kind: RecordKind, amount: Double, note: String, timestamp: Long = System.currentTimeMillis(), subId: Int? = null) =
         commit { s ->
             val id = (s.records.maxOfOrNull { it.id } ?: 0L) + 1
-            s.copy(records = s.records + LedgerRecord(id, carrier, timestamp, kind, amount, note))
+            s.copy(records = s.records + LedgerRecord(id, carrier, timestamp, kind, amount, note, subId))
         }
 
     /** 撤销删除：用原时间戳重新插入（id 重新分配） */
@@ -113,6 +113,20 @@ class LedgerRepository private constructor(context: Context) {
 
     fun updateScheduleConfig(config: ScheduleConfig) = commit { s ->
         s.copy(scheduleConfig = config)
+    }
+
+    /** 旧快照归属迁移：把 subId=null 的快照补上 SIM（若已有同 key 快照则合并：保留较新的，删除旧的） */
+    fun updateSnapshotSubId(snapshotId: Long, subId: Int) = commit { s ->
+        val target = s.snapshots.firstOrNull { it.id == snapshotId } ?: return@commit s
+        val duplicate = s.snapshots.firstOrNull {
+            it.id != snapshotId && it.carrier == target.carrier &&
+                it.periodKey == target.periodKey && it.subId == subId
+        }
+        val updated = target.copy(subId = subId)
+        val snapshots = s.snapshots.filterNot {
+            it.id == snapshotId || (duplicate != null && it.id == duplicate.id)
+        } + listOfNotNull(if (duplicate == null || updated.fetchedAt >= duplicate.fetchedAt) updated else duplicate)
+        s.copy(snapshots = snapshots)
     }
 
     companion object {

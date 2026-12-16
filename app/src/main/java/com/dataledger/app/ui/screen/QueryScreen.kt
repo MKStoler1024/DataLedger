@@ -285,8 +285,15 @@ private fun QueryScaffold(
                 val snap = latest
                 if (snap != null) {
                     item(key = "result-title", contentType = "title") {
+                        val snapSimLabel = snap.subId?.let { id ->
+                            sims.firstOrNull { it.subId == id }?.let { "SIM ${it.slotIndex + 1}" }
+                        }
                         Text(
-                            text = "${selected.displayName} · 最近一次查询",
+                            text = buildString {
+                                snapSimLabel?.let { append(it).append(" · ") }
+                                append(selected.displayName)
+                                append(" · 最近一次查询")
+                            },
                             style = MaterialTheme.typography.titleLarge,
                         )
                     }

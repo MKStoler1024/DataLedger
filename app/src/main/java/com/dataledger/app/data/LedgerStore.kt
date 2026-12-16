@@ -69,6 +69,7 @@ class LedgerStore(context: Context) {
                     put("kind", r.kind.name)
                     put("amount", r.amount)
                     put("note", r.note)
+                    put("subId", r.subId?.let { it } ?: JSONObject.NULL)
                 })
             }
         })
@@ -149,6 +150,7 @@ class LedgerStore(context: Context) {
                     kind = runCatching { RecordKind.valueOf(o.getString("kind")) }.getOrDefault(RecordKind.MANUAL_USAGE),
                     amount = o.optDouble("amount"),
                     note = o.optString("note"),
+                    subId = if (o.isNull("subId")) null else o.optInt("subId"),
                 )
             }
         }

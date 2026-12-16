@@ -1,5 +1,12 @@
 # 变更记录（遵循 Android-MD3-Knowledge 开发规则：每次改动同步本文件）
 
+## 0.4.1 — 2026-12-16
+- 全页面双卡区分：首页 SIM 筛选 chips（全部 SIM 卡 / SIM 1 / SIM 2 / 未区分卡）+ 卡片标题“卡X · 运营商”+ 无数据卡占位；查询结果标题带 SIM 卡；监控页按 SIM 卡拆分系统用量（ICCID 分卡查询，失败回退合计）；套餐外购买记录记录并显示 SIM
+- 单卡/无卡：不显示选卡相关控件，走系统默认卡
+- 旧快照归属修复：subId=null 的历史查询自动迁移——手机号匹配 → 唯一同运营商卡 → 系统默认短信 SIM（旧版发送来源）→ 同运营商首卡；无法归属时保留「未区分卡」分组，绝不丢失
+- 修复 `SubscriptionInfo.iccId` 属性名
+
+
 ## 0.4.0 — 2026-12-16
 - 双卡支持：`SimCards` 读取 SubscriptionManager（运营商名 / MCC-MNC / 号段初判）；查询页与定时查询可选发送 SIM；`SmsManager.createForSubscriptionId` 发送；`SMS_RECEIVED` 取 `subscription` 存快照 subId；同一运营商双卡快照不互覆（按 运营商+subId 分组）。单卡/无卡走系统默认卡，不显示选卡行
 - 运营商自动识别：根据 SIM 卡信息、本机号段自动选中运营商，查询页显示识别来源

@@ -122,8 +122,8 @@ fun LedgerApp(vm: LedgerViewModel) {
                     records = records,
                     localUsage = localUsage,
                     onRefreshLocalUsage = vm::refreshLocalUsage,
-                    onAddPurchase = { carrier, amount, note ->
-                        vm.addRecord(carrier, RecordKind.PURCHASE, amount, note)
+                    onAddPurchase = { carrier, amount, note, subId ->
+                        vm.addRecord(carrier, RecordKind.PURCHASE, amount, note, subId)
                     },
                     onDelete = vm::deleteRecord,
                     onUndoDelete = vm::undoDelete,

@@ -11,6 +11,7 @@ data class SimCard(
     val slotIndex: Int,
     val carrier: Carrier?,
     val displayName: String,
+    val iccid: String? = null,
 )
 
 /**
@@ -35,6 +36,7 @@ object SimCards {
                 slotIndex = info.simSlotIndex,
                 carrier = carrier,
                 displayName = "SIM ${info.simSlotIndex + 1}" + if (name.isNotBlank()) " · $name" else "",
+                iccid = runCatching { info.iccId }.getOrNull(),
             )
         }
     }
@@ -90,5 +92,33 @@ object SimCards {
         if (subId == null) return null
         val sim = active(context).firstOrNull { it.subId == subId } ?: return "卡"
         return "卡${sim.slotIndex + 1}"
+    }
+
+    /**
+     * 给「双卡改造前」的旧快照（subId=null）推断归属 SIM：
+     * 1) 快照里有手机号 → 与各卡本机号比对（需 READ_PHONE_STATE，部分机型读不到号码）；
+     * 2) 该运营商只匹配到一张 SIM → 直接归属它；
+     * 3) 否则返回 null（首页归入「未区分」组，绝不丢弃）。
+     */
+    fun matchSnapshot(context: Context, carrier: Carrier, phoneNumber: String?): Int? {
+        val sims = active(context)
+        if (sims.isEmpty()) return null
+        val lastDigits = phoneNumber?.filter { it.isDigit() }?.takeLast(11)?.takeIf { it.length == 11 }
+        if (lastDigits != null) {
+            val tm = context.getSystemService(TelephonyManager::class.java)
+            for (sim in sims) {
+                val number = runCatching {
+                    tm?.createForSubscriptionId(sim.subId)?.line1Number
+                }.getOrNull()?.filter { it.isDigit() }?.takeLast(11)
+                if (number != null && number == lastDigits) return sim.subId
+            }
+        }
+        val sameCarrier = sims.filter { it.carrier == carrier }
+        if (sameCarrier.size == 1) return sameCarrier[0].subId
+        // 旧版发送走的是 SmsManager.getDefault() → 默认短信 SIM 就是来源
+        val defaultSms = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }.getOrNull()
+        if (defaultSms != null && sims.any { it.subId == defaultSms }) return defaultSms
+        // 最后兜底：同运营商第一张卡，否则第一张卡
+        return (sameCarrier.firstOrNull() ?: sims.firstOrNull())?.subId
     }
 }

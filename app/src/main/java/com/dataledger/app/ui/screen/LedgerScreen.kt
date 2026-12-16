@@ -64,6 +64,8 @@ import com.dataledger.app.data.LedgerRecord
 import com.dataledger.app.data.RecordKind
 import com.dataledger.app.monitor.AppUsage
 import com.dataledger.app.monitor.LocalUsageResult
+import com.dataledger.app.sms.SimCard
+import com.dataledger.app.sms.SimCards
 import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
 import com.dataledger.app.ui.util.formatMB
@@ -82,7 +84,7 @@ fun LedgerScreen(
     records: List<LedgerRecord>,
     localUsage: LocalUsageResult?,
     onRefreshLocalUsage: () -> Unit,
-    onAddPurchase: (Carrier, Double, String) -> Unit,
+    onAddPurchase: (Carrier, Double, String, Int?) -> Unit,
     onDelete: (LedgerRecord) -> Unit,
     onUndoDelete: (LedgerRecord) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,14 +94,18 @@ fun LedgerScreen(
     var showAdd by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var sims by remember { mutableStateOf(SimCards.active(context)) }
 
     LaunchedEffect(Unit) { onRefreshLocalUsage() }
 
-    // 从系统「使用情况访问」设置页返回时自动刷新
+    // 从系统「使用情况访问」设置页返回时自动刷新；同时刷新 SIM 列表
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) onRefreshLocalUsage()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                sims = SimCards.active(context)
+                onRefreshLocalUsage()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -174,7 +180,7 @@ fun LedgerScreen(
                             OutlinedButton(onClick = onRefreshLocalUsage) { Text("重试") }
                         }
                     }
-                    is LocalUsageResult.Ok -> LocalUsageCard(usage)
+                    is LocalUsageResult.Ok -> LocalUsageCard(usage, sims)
                 }
             }
 
@@ -195,8 +201,12 @@ fun LedgerScreen(
                 }
             } else {
                 items(purchases, key = { it.id }, contentType = { "purchase" }) { record ->
+                    val simLabel = record.subId?.let { id ->
+                        sims.firstOrNull { it.subId == id }?.let { "SIM ${it.slotIndex + 1}" }
+                    }
                     PurchaseRow(
                         record = record,
+                        simLabel = simLabel,
                         onDelete = {
                             onDelete(record)
                             scope.launch {
@@ -216,9 +226,10 @@ fun LedgerScreen(
 
     if (showAdd) {
         AddPurchaseDialog(
+            sims = sims,
             onDismiss = { showAdd = false },
-            onConfirm = { carrier, amount, note ->
-                onAddPurchase(carrier, amount, note)
+            onConfirm = { carrier, amount, note, subId ->
+                onAddPurchase(carrier, amount, note, subId)
                 showAdd = false
             },
         )
@@ -226,10 +237,11 @@ fun LedgerScreen(
 }
 
 @Composable
-private fun LocalUsageCard(usage: LocalUsageResult.Ok) {
+private fun LocalUsageCard(usage: LocalUsageResult.Ok, sims: List<SimCard>) {
     val spacing = LocalSpacing.current
     val totalMB = usage.totalBytes / (1024.0 * 1024.0)
     val topMax = usage.apps.maxOfOrNull { it.bytes } ?: 0L
+    val topSimMax = usage.perSim.maxOfOrNull { it.bytes } ?: 0L
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(spacing.lg),
@@ -242,6 +254,43 @@ private fun LocalUsageCard(usage: LocalUsageResult.Ok) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (sims.size > 1) {
+                if (usage.perSim.isEmpty()) {
+                    Text(
+                        text = "当前机型未返回分卡用量，仅显示合计",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text("按 SIM 卡", style = MaterialTheme.typography.titleMedium)
+                    usage.perSim.forEach { su ->
+                        val sim = sims.firstOrNull { it.subId == su.subId }
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = sim?.displayName ?: "SIM",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = formatMB(su.bytes / (1024.0 * 1024.0)),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            if (topSimMax > 0) {
+                                LinearProgressIndicator(
+                                    progress = { (su.bytes.toFloat() / topSimMax.toFloat()).coerceIn(0f, 1f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             if (usage.apps.isEmpty()) {
                 Text(
                     text = "本账期暂无 App 用量记录",
@@ -249,6 +298,7 @@ private fun LocalUsageCard(usage: LocalUsageResult.Ok) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
+                Text("App 用量排行", style = MaterialTheme.typography.titleMedium)
                 usage.apps.take(10).forEach { app ->
                     AppUsageRow(app = app, topBytes = topMax)
                 }
@@ -286,7 +336,7 @@ private fun AppUsageRow(app: AppUsage, topBytes: Long) {
 }
 
 @Composable
-private fun PurchaseRow(record: LedgerRecord, onDelete: () -> Unit) {
+private fun PurchaseRow(record: LedgerRecord, simLabel: String?, onDelete: () -> Unit) {
     val spacing = LocalSpacing.current
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = spacing.xs),
@@ -294,7 +344,11 @@ private fun PurchaseRow(record: LedgerRecord, onDelete: () -> Unit) {
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "${record.carrier.displayName} · 套餐外购买",
+                text = buildString {
+                    simLabel?.let { append(it).append(" · ") }
+                    append(record.carrier.displayName)
+                    append(" · 套餐外购买")
+                },
                 style = MaterialTheme.typography.titleMedium,
             )
             val sub = formatTimestamp(record.timestamp) + if (record.note.isNotBlank()) " · ${record.note}" else ""
@@ -313,11 +367,13 @@ private fun PurchaseRow(record: LedgerRecord, onDelete: () -> Unit) {
 
 @Composable
 private fun AddPurchaseDialog(
+    sims: List<SimCard>,
     onDismiss: () -> Unit,
-    onConfirm: (Carrier, Double, String) -> Unit,
+    onConfirm: (Carrier, Double, String, Int?) -> Unit,
 ) {
     val spacing = LocalSpacing.current
     var carrier by remember { mutableStateOf(Carrier.TELECOM) }
+    var selectedSubId by remember { mutableStateOf(-1) }
     var amountText by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val amount = amountText.toDoubleOrNull()
@@ -348,6 +404,48 @@ private fun AddPurchaseDialog(
                         )
                     }
                 }
+                if (sims.size > 1) {
+                    Text("SIM 卡", style = MaterialTheme.typography.titleMedium)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        item(key = "sim-default") {
+                            val selected = selectedSubId == -1
+                            FilterChip(
+                                selected = selected,
+                                onClick = { selectedSubId = -1 },
+                                label = { Text("默认") },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
+                        items(sims, key = { it.subId }) { sim ->
+                            val selected = selectedSubId == sim.subId
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    selectedSubId = sim.subId
+                                    sim.carrier?.let { carrier = it }
+                                },
+                                label = { Text("SIM ${sim.slotIndex + 1}") },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
@@ -369,7 +467,7 @@ private fun AddPurchaseDialog(
             TextButton(
                 onClick = {
                     val a = amount ?: return@TextButton
-                    if (valid) onConfirm(carrier, a, note.trim())
+                    if (valid) onConfirm(carrier, a, note.trim(), selectedSubId.takeIf { it >= 0 && sims.size > 1 })
                 },
                 enabled = valid,
             ) {
@@ -397,7 +495,7 @@ private fun MonitoringPreview() {
                 ),
             ),
             onRefreshLocalUsage = {},
-            onAddPurchase = { _, _, _ -> },
+            onAddPurchase = { _, _, _, _ -> },
             onDelete = {},
             onUndoDelete = {},
         )

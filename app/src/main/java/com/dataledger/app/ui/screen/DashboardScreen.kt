@@ -33,6 +33,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,7 +46,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dataledger.app.data.QuotaItem
 import com.dataledger.app.data.UsageCategory
 import com.dataledger.app.data.category
@@ -75,7 +78,16 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val sims = remember { SimCards.active(context) }
+    var sims by remember { mutableStateOf(SimCards.active(context)) }
+    // 授予通话权限后从设置/查询页返回时刷新 SIM 列表
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) sims = SimCards.active(context)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val periodLabel = (state as? DashboardUiState.Content)?.carriers?.firstOrNull()?.periodKey
         ?.let { "$it 账期" } ?: "运营商短信账本"
 
@@ -115,7 +127,11 @@ fun DashboardScreen(
                     onAction = onNavigateToQuery,
                 )
                 is DashboardUiState.Error -> ErrorState(message = state.message, onRetry = onRetry)
-                is DashboardUiState.Content -> DashboardContent(carriers = state.carriers, sims = sims)
+                is DashboardUiState.Content -> DashboardContent(
+                    carriers = state.carriers,
+                    sims = sims,
+                    onNavigateToQuery = onNavigateToQuery,
+                )
             }
         }
     }
@@ -128,17 +144,43 @@ private fun simLabel(sims: List<SimCard>, subId: Int?): String? {
 }
 
 @Composable
-private fun DashboardContent(carriers: List<CarrierDashboard>, sims: List<SimCard>) {
+private fun DashboardContent(
+    carriers: List<CarrierDashboard>,
+    sims: List<SimCard>,
+    onNavigateToQuery: () -> Unit,
+) {
     val spacing = LocalSpacing.current
     val engine = remember { LedgerEngine() }
     var categoryName by rememberSaveable { mutableStateOf("ALL") }
+    var simFilter by rememberSaveable { mutableStateOf(-1) }
     val selectedCategory = categoryName.takeIf { it != "ALL" }?.let { UsageCategory.valueOf(it) }
+    val selectedSimId: Int? = simFilter.takeIf { it >= 0 }
+    val unattributedOnly = simFilter == -2
 
-    val rows = remember(carriers, selectedCategory) {
-        carriers.map { d ->
-            val all = d.snapshot?.items.orEmpty()
-            val items = if (selectedCategory == null) all else all.filter { it.category() == selectedCategory }
-            Triple(d, engine.summarizeItems(items, d.summary.purchaseMB), items)
+    val rows = remember(carriers, selectedCategory, simFilter) {
+        carriers
+            .filter {
+                when {
+                    unattributedOnly -> it.simSubId == null
+                    selectedSimId != null -> it.simSubId == selectedSimId
+                    else -> true
+                }
+            }
+            .map { d ->
+                val all = d.snapshot?.items.orEmpty()
+                val items = if (selectedCategory == null) all else all.filter { it.category() == selectedCategory }
+                Triple(d, engine.summarizeItems(items, d.summary.purchaseMB), items)
+            }
+    }
+    val hasUnattributed = remember(carriers) {
+        carriers.any { it.simSubId == null && it.snapshot != null }
+    }
+    // 选中的卡还没有任何快照时给出占位（便于双卡用户知道去哪张卡查询）
+    val missingSims = remember(carriers, sims, simFilter, selectedCategory) {
+        if (selectedCategory != null || unattributedOnly) emptyList()
+        else sims.filter { sim ->
+            (selectedSimId == null || selectedSimId == sim.subId) &&
+                carriers.none { it.simSubId == sim.subId }
         }
     }
     val summaries = rows.map { it.second }
@@ -196,6 +238,97 @@ private fun DashboardContent(carriers: List<CarrierDashboard>, sims: List<SimCar
             }
         }
 
+        if (sims.size > 1) {
+            item(key = "sim-filter", contentType = "chips") {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    item(key = "sim-all") {
+                        val selected = simFilter == -1
+                        FilterChip(
+                            selected = selected,
+                            onClick = { simFilter = -1 },
+                            label = { Text("全部 SIM 卡") },
+                            leadingIcon = if (selected) {
+                                {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                }
+                            } else null,
+                        )
+                    }
+                    items(sims, key = { "sim-${it.subId}" }) { sim ->
+                        val selected = selectedSimId == sim.subId
+                        FilterChip(
+                            selected = selected,
+                            onClick = { simFilter = sim.subId },
+                            label = { Text(sim.displayName) },
+                            leadingIcon = if (selected) {
+                                {
+                                    Icon(
+                                        Icons.Filled.Check,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                    )
+                                }
+                            } else null,
+                        )
+                    }
+                    if (hasUnattributed) {
+                        item(key = "sim-unattributed") {
+                            val selected = unattributedOnly
+                            FilterChip(
+                                selected = selected,
+                                onClick = { simFilter = -2 },
+                                label = { Text("未区分卡") },
+                                leadingIcon = if (selected) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        missingSims.forEach { sim ->
+            item(key = "missing-${sim.subId}", contentType = "carrier") {
+                Card(
+                    onClick = onNavigateToQuery,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(spacing.lg),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Outlined.SimCard,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Column(modifier = Modifier.weight(1f).padding(start = spacing.sm)) {
+                            Text(
+                                text = sim.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = "还没有该卡的查询数据，点击去查询",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         rows.forEach { (dashboard, summary, items) ->
             val sim = simLabel(sims, dashboard.simSubId)
             item(key = "carrier-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "carrier") {
@@ -204,8 +337,8 @@ private fun DashboardContent(carriers: List<CarrierDashboard>, sims: List<SimCar
             item(key = "header-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "header") {
                 Text(
                     text = buildString {
+                        sim?.let { append(it).append(" · ") }
                         append(dashboard.carrier.displayName)
-                        sim?.let { append(" · ").append(it) }
                         append(" · 套餐明细")
                     },
                     style = MaterialTheme.typography.titleMedium,
@@ -365,8 +498,8 @@ private fun CarrierSummaryCard(
                 Column(modifier = Modifier.weight(1f).padding(start = spacing.sm)) {
                     Text(
                         text = buildString {
+                            simLabel?.let { append(it).append(" · ") }
                             append(dashboard.carrier.displayName)
-                            simLabel?.let { append(" · ").append(it) }
                         },
                         style = MaterialTheme.typography.titleLarge,
                     )

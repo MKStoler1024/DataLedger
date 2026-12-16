@@ -15,8 +15,8 @@ android {
         // 底线：Android 9（Pie，API 28）
         minSdk = 28
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
         vectorDrawables { useSupportLibrary = true }
     }
 
