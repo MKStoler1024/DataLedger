@@ -14,6 +14,8 @@ data class SmsParseResult(
     val purchaseMB: Double? = null,
     /** AI 配文提示；本地规则解析时为 null */
     val aiHint: String? = null,
+    /** AI 判断短信中带有「共享流量查询」提示（如移动 CXLL 回复里的 GXLL 提示） */
+    val shareQueryHint: Boolean = false,
 )
 
 /**
@@ -142,7 +144,7 @@ object SmsParser {
                 return listOf(
                     QuotaItem(
                         packageName = "",
-                        resource = "套餐合计（查询）",
+                        resource = if (text.contains("共享")) "共享流量" else "套餐合计（查询）",
                         unit = "MB",
                         total = total,
                         used = usedMB,

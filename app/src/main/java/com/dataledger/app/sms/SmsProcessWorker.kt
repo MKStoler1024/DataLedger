@@ -51,7 +51,18 @@ class SmsProcessWorker(
 
                 val resetDay = repo.state.value.plan(parsed.carrier).resetDay
                 val periodKey = engine.currentPeriod(sms.receivedAt, resetDay)
-                repo.ingestSms(parsed.carrier, parsed, periodKey, sms.receivedAt, sms.subId)
+                val isShareReply = sms.body.contains("共享")
+                repo.ingestSms(parsed.carrier, parsed, periodKey, sms.receivedAt, sms.subId, merge = isShareReply)
+
+                // 首轮 AI 解析发现共享流量查询提示 → 按设置自动发第二轮查询（移动 GXLL）
+                if (!isShareReply && parsed.shareQueryHint && ai.enabled && ai.autoShareQuery) {
+                    val shareCmd = parsed.carrier.shareQuery
+                    if (shareCmd != null) {
+                        runCatching { SmsQuery.sendQuery(context, parsed.carrier, shareCmd, sms.subId) }
+                            .onSuccess { DiagLog.i("Worker", "触发共享流量二次查询 ${parsed.carrier.displayName} $shareCmd (subId=${sms.subId})") }
+                            .onFailure { DiagLog.w("Worker", "共享流量二次查询发送失败: ${it.message}") }
+                    }
+                }
 
                 if (parsed.items.isNotEmpty() && repo.state.value.scheduleConfig.notifyOnComplete) {
                     repo.state.value.snapshots

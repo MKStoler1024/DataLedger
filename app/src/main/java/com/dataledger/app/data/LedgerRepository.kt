@@ -28,6 +28,7 @@ class LedgerRepository private constructor(context: Context) {
         periodKey: String,
         now: Long = System.currentTimeMillis(),
         subId: Int? = null,
+        merge: Boolean = false,
     ) = commit { s ->
         var snapshots = s.snapshots
         var records = s.records
@@ -38,6 +39,11 @@ class LedgerRepository private constructor(context: Context) {
             val existing = snapshots.firstOrNull {
                 it.carrier == carrier && it.periodKey == periodKey && it.subId == subId
             }
+            val mergedItems = if (merge && existing != null) {
+                existing.items.filterNot { it.resource.contains("共享") || it.packageName.contains("共享") } + parsed.items
+            } else {
+                parsed.items
+            }
             snapshots = snapshots.filterNot {
                 it.carrier == carrier && it.periodKey == periodKey && it.subId == subId
             } +
@@ -47,10 +53,10 @@ class LedgerRepository private constructor(context: Context) {
                     phoneNumber = parsed.phoneNumber,
                     fetchedAt = now,
                     periodKey = periodKey,
-                    items = parsed.items,
+                    items = mergedItems,
                     rawBody = parsed.rawBody,
                     balanceYuan = parsed.balanceYuan,
-                    aiHint = parsed.aiHint,
+                    aiHint = parsed.aiHint ?: existing?.aiHint,
                     subId = subId,
                 )
         }

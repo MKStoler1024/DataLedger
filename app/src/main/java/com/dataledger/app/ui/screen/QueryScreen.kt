@@ -267,6 +267,14 @@ private fun QueryScaffold(
                         ) {
                             Text("查询话费")
                         }
+                        selected.shareQuery?.let { shareCmd ->
+                            OutlinedButton(
+                                onClick = { onSend(selected, shareCmd, subId) },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("查询共享流量")
+                            }
+                        }
                     }
                 }
             }

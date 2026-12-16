@@ -85,6 +85,7 @@ class LedgerStore(context: Context) {
             put("apiKey", state.aiConfig.apiKey)
             put("hintEnabled", state.aiConfig.hintEnabled)
             put("hintInstruction", state.aiConfig.hintInstruction)
+            put("autoShareQuery", state.aiConfig.autoShareQuery)
         })
         root.put("ui", JSONObject().apply {
             put("themeMode", state.uiConfig.themeMode.name)
@@ -167,6 +168,7 @@ class LedgerStore(context: Context) {
                 apiKey = ai.optString("apiKey"),
                 hintEnabled = ai.optBoolean("hintEnabled", true),
                 hintInstruction = ai.optString("hintInstruction"),
+                autoShareQuery = ai.optBoolean("autoShareQuery", false),
             )
         } ?: AiConfig()
         val uiConfig = root.optJSONObject("ui")?.let { ui ->

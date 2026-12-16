@@ -462,6 +462,7 @@ private fun AiSettingsSection(
     var model by remember(config) { mutableStateOf(config.model) }
     var apiKey by remember(config) { mutableStateOf(config.apiKey) }
     var hintEnabled by remember(config) { mutableStateOf(config.hintEnabled) }
+    var autoShareQuery by remember(config) { mutableStateOf(config.autoShareQuery) }
     var instruction by remember(config) { mutableStateOf(config.hintInstruction) }
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -531,6 +532,20 @@ private fun AiSettingsSection(
             }
             Switch(checked = hintEnabled, onCheckedChange = { hintEnabled = it })
         }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("自动查询共享流量", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "移动短信出现共享流量查询提示时，自动发送 GXLL 二次查询",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = autoShareQuery, onCheckedChange = { autoShareQuery = it })
+        }
         OutlinedTextField(
             value = instruction,
             onValueChange = { instruction = it },
@@ -549,6 +564,7 @@ private fun AiSettingsSection(
                         apiKey = apiKey.trim(),
                         hintEnabled = hintEnabled,
                         hintInstruction = instruction.trim(),
+                        autoShareQuery = autoShareQuery,
                     )
                 )
             },

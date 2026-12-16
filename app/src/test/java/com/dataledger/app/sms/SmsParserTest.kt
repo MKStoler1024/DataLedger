@@ -98,6 +98,19 @@ class SmsParserTest {
     }
 
     @Test
+    fun mobileSharedDataReply() {
+        val body = "【流量查询】尊敬的客户，您好！截至12月16日21时09分，您（188****）本月已使用主号家庭共享流量：13.82GB，剩余：11.23GB。" +
+            "详情可登录中国移动App 查看流量产品使用明细。【中国移动】"
+        val r = SmsParser.parse("10086", body)
+        assertNotNull(r)
+        val item = r!!.items.single()
+        assertEquals("共享流量", item.resource)
+        assertEquals(13.82 * 1024, item.used, 0.01)
+        assertEquals(11.23 * 1024, item.remaining, 0.01)
+        assertEquals(25.05 * 1024, item.total, 0.01)
+    }
+
+    @Test
     fun genericFallbackForOtherCarriers() {
         val body = "尊敬的客户，您本月已使用流量2.5GB，剩余流量7.5GB。"
         val r = SmsParser.parse("10086", body)

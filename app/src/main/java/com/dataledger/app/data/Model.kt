@@ -6,9 +6,10 @@ enum class Carrier(
     val smsNumber: String,
     val dataQuery: String,
     val balanceQuery: String,
+    val shareQuery: String? = null,
 ) {
     TELECOM("中国电信", "10001", "108", "102"),
-    MOBILE("中国移动", "10086", "CXLL", "CXHF"),
+    MOBILE("中国移动", "10086", "CXLL", "CXHF", "GXLL"),
     UNICOM("中国联通", "10010", "CXLL", "CXYE");
 
     companion object {
@@ -136,6 +137,8 @@ data class AiConfig(
     val hintEnabled: Boolean = true,
     /** 给 AI 的额外要求（配文风格 / 提示策略等） */
     val hintInstruction: String = "",
+    /** AI 首轮发现共享流量查询提示时，是否自动发起第二轮共享流量查询（移动 GXLL） */
+    val autoShareQuery: Boolean = false,
 )
 
 data class LedgerState(

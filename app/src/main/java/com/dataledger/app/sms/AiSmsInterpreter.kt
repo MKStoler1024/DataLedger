@@ -22,14 +22,15 @@ object AiSmsInterpreter {
 
     private const val DEFAULT_RULES = """你是手机流量账单解析器。输入是运营商（中国电信/中国移动/中国联通）查询回复短信。
 只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释。结构如下：
-{"phone_number":"11位手机号或null","balance_yuan":数字或null,"items":[{"package_name":"套餐/流量包名","resource":"资源名","unit":"MB或分钟","total":数字,"used":数字,"is_carryover":false,"is_voice":false}],"purchase":{"detected":false,"mb":0},"hint":""}
+{"phone_number":"11位手机号或null","balance_yuan":数字或null,"items":[{"package_name":"套餐/流量包名","resource":"资源名","unit":"MB或分钟","total":数字,"used":数字,"is_carryover":false,"is_voice":false}],"purchase":{"detected":false,"mb":0},"hint":"","share_query_hint":false}
 规则：
 1. 每个「套餐/流量包 + 资源」是一条 item；中文短信「总量 X 已使用 Y」分别对应 total/used；GB 换算成 MB（1GB=1024MB）。
 2. 语音资源用 unit="分钟"、is_voice=true；流量用 unit="MB"、is_voice=false。
 3. 出现「上月结转」「结转」标记的条目 is_carryover=true。
 4. 套餐外购买/订购成功信息填入 purchase（detected、mb），没有则 detected=false、mb=0。
 5. 看不出的字段用 null 或空字符串，不要编造数字；无有效数据时 items 为空数组且 balance_yuan 为 null。
-6. 只有「剩余 X」没有总量/已用：total=X、used=0；只有已用与剩余：total=已用+剩余。unit 只用 MB 或 分钟（无已用数据 used 填 0）。"""
+6. 只有「剩余 X」没有总量/已用：total=X、used=0；只有已用与剩余：total=已用+剩余。unit 只用 MB 或 分钟（无已用数据 used 填 0）。
+7. 短信里若出现「回复“GXLL”查询共享流量」之类提示可查询共享流量，share_query_hint=true；否则 false。"""
 
     fun buildSystemPrompt(config: AiConfig): String {
         val hintRule = if (config.hintEnabled) {
