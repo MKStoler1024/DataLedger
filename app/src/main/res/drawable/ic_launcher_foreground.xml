@@ -1,0 +1,49 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 图标内容来自设计稿 SVG，等比缩放并居中到 66dp 安全区 -->
+    <group
+        android:scaleX="0.1808"
+        android:scaleY="0.1808"
+        android:translateX="4.91"
+        android:translateY="5.18">
+        <path
+            android:pathData="M165.7,277 A158.6,158.6 0 0 1 407.1,151.3"
+            android:strokeColor="@color/ic_launcher_primary"
+            android:strokeWidth="52"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M453.9,196.8 A158.6,158.6 0 0 1 315.2,441.9"
+            android:strokeColor="@color/ic_launcher_primary"
+            android:strokeWidth="49"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M269.5,296 H269.5 A22.5,22.5 0 0 1 292,318.5 V343.5 A22.5,22.5 0 0 1 269.5,366 H269.5 A22.5,22.5 0 0 1 247,343.5 V318.5 A22.5,22.5 0 0 1 269.5,296 Z"
+            android:fillColor="@color/ic_launcher_primary" />
+        <path
+            android:pathData="M329,265 H329 A22,22 0 0 1 351,287 V344 A22,22 0 0 1 329,366 H329 A22,22 0 0 1 307,344 V287 A22,22 0 0 1 329,265 Z"
+            android:fillColor="@color/ic_launcher_primary" />
+        <path
+            android:pathData="M388.5,222 H388.5 A22.5,22.5 0 0 1 411,244.5 V343.5 A22.5,22.5 0 0 1 388.5,366 H388.5 A22.5,22.5 0 0 1 366,343.5 V244.5 A22.5,22.5 0 0 1 388.5,222 Z"
+            android:fillColor="@color/ic_launcher_primary" />
+        <path
+            android:pathData="M98.9,342.5 A105.5,105.5 0 0 1 236.5,442.4"
+            android:strokeColor="@color/ic_launcher_primary"
+            android:strokeWidth="38"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M108.0,397.5 A57.5,57.5 0 0 1 180.5,451.1"
+            android:strokeColor="@color/ic_launcher_primary"
+            android:strokeWidth="36"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M131,88 Q139.694,121.306 173,130 Q139.694,138.694 131,172 Q122.306,138.694 89,130 Q122.306,121.306 131,88 Z"
+            android:fillColor="@color/ic_launcher_primary" />
+    </group>
+</vector>
