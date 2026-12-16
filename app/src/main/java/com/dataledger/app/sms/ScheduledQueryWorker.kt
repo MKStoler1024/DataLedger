@@ -3,7 +3,7 @@ package com.dataledger.app.sms
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.util.Log
+import com.dataledger.app.util.DiagLog
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -24,21 +24,21 @@ class ScheduledQueryWorker(
         val config = repo.state.value.scheduleConfig
         val force = inputData.getBoolean(KEY_FORCE, false)
         if (!force && !config.enabled) {
-            Log.i(TAG, "定时查询未启用，跳过")
+            DiagLog.i("Schedule", "未启用，跳过")
             return Result.success()
         }
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) ==
             PackageManager.PERMISSION_GRANTED
         if (!granted) {
-            Log.w(TAG, "缺少 SEND_SMS 权限，无法定时查询")
+            DiagLog.w("Schedule", "缺少 SEND_SMS 权限")
             return Result.failure()
         }
         return runCatching {
             SmsQuery.sendQuery(context, config.carrier, config.carrier.dataQuery, config.subId)
-            Log.i(TAG, "定时查询已发送: ${config.carrier.displayName} ${config.carrier.dataQuery} (subId=${config.subId})")
+            DiagLog.i("Schedule", "发送 ${config.carrier.displayName} ${config.carrier.dataQuery} (subId=${config.subId})")
             Result.success()
         }.getOrElse { e ->
-            Log.w(TAG, "定时查询发送失败: ${e.javaClass.simpleName}: ${e.message}")
+            DiagLog.w("Schedule", "发送失败: ${e.javaClass.simpleName}: ${e.message}")
             Result.retry()
         }
     }

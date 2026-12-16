@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.telephony.SmsManager
-import android.util.Log
+import com.dataledger.app.util.DiagLog
 import com.dataledger.app.data.Carrier
 
 /**
@@ -36,6 +36,6 @@ object SmsQuery {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         sms.sendTextMessage(carrier.smsNumber, null, command, sentIntent, null)
-        Log.i(TAG, "查询指令已发送: ${carrier.displayName} → ${carrier.smsNumber} $command (subId=$subId)")
+        DiagLog.i("Send", "${carrier.displayName} → ${carrier.smsNumber} $command (subId=$subId)")
     }
 }

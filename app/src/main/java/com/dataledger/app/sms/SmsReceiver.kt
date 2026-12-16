@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import android.util.Log
+import com.dataledger.app.util.DiagLog
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 
@@ -33,7 +33,7 @@ class SmsReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
 
         SmsQueue.enqueue(appContext, pending)
-        Log.i(TAG, "短信入队: senders=${bodies.keys} totalChars=${bodies.values.sumOf { it.length }}")
+        DiagLog.i("SMS", "入队 senders=${bodies.keys} totalChars=${bodies.values.sumOf { it.length }}")
 
         WorkManager.getInstance(appContext).enqueue(
             OneTimeWorkRequestBuilder<SmsProcessWorker>().build()

@@ -1,7 +1,7 @@
 package com.dataledger.app.sms
 
 import android.content.Context
-import android.util.Log
+import com.dataledger.app.util.DiagLog
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dataledger.app.data.Carrier
@@ -26,7 +26,7 @@ class SmsProcessWorker(
         for (sms in pending) {
             try {
                 val carrier = Carrier.fromSender(sms.sender) ?: continue
-                Log.i(TAG, "处理短信: sender=${sms.sender} chars=${sms.body.length}")
+                DiagLog.i("Worker", "处理短信 sender=${sms.sender} chars=${sms.body.length}")
 
                 val ai = repo.state.value.aiConfig
                 val aiResult = if (ai.enabled) {
@@ -36,9 +36,9 @@ class SmsProcessWorker(
                     null
                 }
                 val parsed = aiResult ?: SmsParser.parse(sms.sender, sms.body) ?: continue
-                Log.i(
-                    TAG,
-                    "解析完成: source=${if (aiResult != null) "AI" else "LOCAL"} items=${parsed.items.size} hint=${!parsed.aiHint.isNullOrBlank()}"
+                DiagLog.i(
+                    "Worker",
+                    "解析完成 source=${if (aiResult != null) "AI" else "LOCAL"} items=${parsed.items.size} hint=${!parsed.aiHint.isNullOrBlank()}"
                 )
 
                 val resetDay = repo.state.value.plan(parsed.carrier).resetDay
@@ -52,7 +52,7 @@ class SmsProcessWorker(
                         ?.let { QueryNotifier.notifyQueryComplete(context, it) }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "处理短信失败，将保留待下次重试", e)
+                DiagLog.e("Worker", "处理短信失败，保留待重试", e)
                 failed += sms
             }
         }

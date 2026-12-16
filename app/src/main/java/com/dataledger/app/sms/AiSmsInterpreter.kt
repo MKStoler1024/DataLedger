@@ -1,6 +1,6 @@
 package com.dataledger.app.sms
 
-import android.util.Log
+import com.dataledger.app.util.DiagLog
 import com.dataledger.app.data.AiConfig
 import com.dataledger.app.data.Carrier
 import kotlinx.coroutines.Dispatchers
@@ -121,24 +121,24 @@ object AiSmsInterpreter {
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty().take(MAX_RESPONSE_CHARS)
                 if (code !in 200..299) {
-                    Log.w(TAG, "AI 接口返回 HTTP $code: ${text.take(200)}")
+                    DiagLog.w("AI", "HTTP $code: ${text.take(200)}")
                     return@runCatching null
                 }
                 val content = JSONObject(text)
                     .optJSONArray("choices")?.optJSONObject(0)
                     ?.optJSONObject("message")?.optString("content").orEmpty()
                 if (content.isBlank()) {
-                    Log.w(TAG, "AI 响应缺少 choices[0].message.content")
+                    DiagLog.w("AI", "响应缺少 choices[0].message.content")
                     return@runCatching null
                 }
                 val parsed = AiResultParser.parse(content, carrier, body)
-                Log.i(TAG, "AI 返回 ${content.length} 字符，用时 ${System.currentTimeMillis() - startedAt}ms，校验=${if (parsed != null) "通过" else "失败"}")
+                DiagLog.i("AI", "返回 ${content.length} 字符，用时 ${System.currentTimeMillis() - startedAt}ms，校验=${if (parsed != null) "通过" else "失败"}")
                 parsed
             } finally {
                 conn.disconnect()
             }
         }.onFailure {
-            Log.w(TAG, "AI 调用失败，用时 ${System.currentTimeMillis() - startedAt}ms: ${it.javaClass.simpleName}: ${it.message}")
+            DiagLog.w("AI", "调用失败，用时 ${System.currentTimeMillis() - startedAt}ms: ${it.javaClass.simpleName}: ${it.message}")
         }.getOrNull()
     }
 }

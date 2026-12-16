@@ -7,18 +7,23 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -45,8 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.dataledger.app.data.AiConfig
 import com.dataledger.app.data.Carrier
@@ -58,6 +65,7 @@ import com.dataledger.app.sms.SimCard
 import com.dataledger.app.sms.SimCards
 import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
+import com.dataledger.app.util.DiagLog
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -145,6 +153,15 @@ fun SettingsScreen(
             items(Carrier.entries, key = { it.name }, contentType = { "plan" }) { carrier ->
                 val plan = plans[carrier] ?: PlanConfig(carrier)
                 PlanRow(plan = plan, onUpdate = onUpdatePlan)
+            }
+            item(key = "log-title", contentType = "title") {
+                Column(modifier = Modifier.padding(top = spacing.lg)) {
+                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
+                    Text("日志", style = MaterialTheme.typography.titleLarge)
+                }
+            }
+            item(key = "log-section", contentType = "log") {
+                LogSection()
             }
             item(key = "about", contentType = "about") {
                 Column(
@@ -539,6 +556,57 @@ private fun AiSettingsSection(
         ) {
             Text("保存 AI 设置")
         }
+    }
+}
+
+@Composable
+private fun LogSection() {
+    val spacing = LocalSpacing.current
+    val context = LocalContext.current
+    var dialogLines by remember { mutableStateOf<List<String>?>(null) }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.sm),
+    ) {
+        OutlinedButton(
+            onClick = { dialogLines = DiagLog.lines() },
+            modifier = Modifier.weight(1f),
+        ) { Text("查看日志") }
+        OutlinedButton(
+            onClick = { DiagLog.share(context) },
+            modifier = Modifier.weight(1f),
+        ) { Text("分享日志") }
+        OutlinedButton(
+            onClick = { DiagLog.clear() },
+            modifier = Modifier.weight(1f),
+        ) { Text("清空") }
+    }
+
+    dialogLines?.let { lines ->
+        AlertDialog(
+            onDismissRequest = { dialogLines = null },
+            title = { Text("日志（${lines.size} 行）") },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    Text(
+                        text = if (lines.isEmpty()) "暂无日志" else lines.joinToString("\n"),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { DiagLog.share(context) }) { Text("分享") }
+            },
+            dismissButton = {
+                TextButton(onClick = { dialogLines = null }) { Text("关闭") }
+            },
+        )
     }
 }
 

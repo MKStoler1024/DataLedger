@@ -16,6 +16,7 @@ import com.dataledger.app.data.ThemeMode
 import com.dataledger.app.ui.LedgerApp
 import com.dataledger.app.ui.LedgerViewModel
 import com.dataledger.app.ui.theme.DataLedgerTheme
+import com.dataledger.app.util.DiagLog
 
 class MainActivity : ComponentActivity() {
     private val vm: LedgerViewModel by viewModels()
@@ -23,6 +24,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        DiagLog.init(applicationContext)
+        DiagLog.installCrashHandler()
         setContent {
             val uiConfig by vm.uiConfig.collectAsStateWithLifecycle()
             val darkTheme = when (uiConfig.themeMode) {
