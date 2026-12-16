@@ -388,6 +388,14 @@ private fun QueryResultCard(snapshot: UsageSnapshot) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (summary.directionalTotalMB > 0) {
+                val dir = sizeTexts(summary.directionalTotalMB, summary.directionalUsedMB)
+                Text(
+                    text = "定向流量剩余 ${dir.remaining}（已用 ${dir.used} / 总量 ${dir.total}）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (summary.voiceTotalMinutes > 0) {
                 Text(
                     text = "通话已用 ${formatMinutes(summary.voiceUsedMinutes)} / ${formatMinutes(summary.voiceTotalMinutes)}",

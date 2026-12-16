@@ -192,6 +192,8 @@ private fun DashboardContent(
     val voiceTotal = summaries.sumOf { it.voiceTotalMinutes }
     val voiceUsed = summaries.sumOf { it.voiceUsedMinutes }
     val totalPurchase = summaries.sumOf { it.purchaseMB }
+    val directionalTotal = summaries.sumOf { it.directionalTotalMB }
+    val directionalUsed = summaries.sumOf { it.directionalUsedMB }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -213,6 +215,8 @@ private fun DashboardContent(
                 voiceTotal = voiceTotal,
                 voiceUsed = voiceUsed,
                 purchaseMB = totalPurchase,
+                directionalTotal = directionalTotal,
+                directionalUsed = directionalUsed,
             )
         }
 
@@ -381,6 +385,8 @@ private fun HeroCard(
     voiceTotal: Double,
     voiceUsed: Double,
     purchaseMB: Double,
+    directionalTotal: Double = 0.0,
+    directionalUsed: Double = 0.0,
 ) {
     val spacing = LocalSpacing.current
     val isVoice = category == UsageCategory.VOICE
@@ -459,6 +465,17 @@ private fun HeroCard(
                 if (category == null || category == UsageCategory.DATA) {
                     MiniStat("结转剩余", formatMB(carryoverRemainingMB))
                 }
+            }
+            if (directionalTotal > 0 && (category == null || category == UsageCategory.DATA)) {
+                val dir = sizeTexts(directionalTotal, directionalUsed)
+                Text(
+                    text = "定向流量剩余 ${dir.remaining}（已用 ${dir.used} / 总量 ${dir.total}）",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                LinearProgressIndicator(
+                    progress = { (directionalUsed / directionalTotal).coerceIn(0.0, 1.0).toFloat() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             if (category == null && purchaseMB > 0) {
                 Text(
@@ -539,6 +556,18 @@ private fun CarrierSummaryCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            if (s.directionalTotalMB > 0) {
+                val dir = sizeTexts(s.directionalTotalMB, s.directionalUsedMB)
+                Text(
+                    text = "定向流量剩余 ${dir.remaining}（已用 ${dir.used} / 总量 ${dir.total}）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LinearProgressIndicator(
+                    progress = { (s.directionalUsedMB / s.directionalTotalMB).coerceIn(0.0, 1.0).toFloat() },
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.xxs),
+                )
             }
             if (s.voiceTotalMinutes > 0) {
                 Text(

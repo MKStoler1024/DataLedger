@@ -8,6 +8,7 @@ import com.dataledger.app.data.RecordKind
 import com.dataledger.app.data.UsageCategory
 import com.dataledger.app.data.UsageSnapshot
 import com.dataledger.app.data.category
+import com.dataledger.app.data.isDirectional
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -24,6 +25,9 @@ data class QuotaSummary(
     val voiceUsedMinutes: Double = 0.0,
     val purchaseMB: Double = 0.0,
     val itemCount: Int = 0,
+    val directionalTotalMB: Double = 0.0,
+    val directionalUsedMB: Double = 0.0,
+    val directionalRemainingMB: Double = 0.0,
 )
 
 data class CarrierDashboard(
@@ -81,17 +85,22 @@ class LedgerEngine {
     /** 对任意条目集合做汇总（首页分类筛选用） */
     fun summarizeItems(items: List<QuotaItem>, purchaseMB: Double = 0.0): QuotaSummary {
         val data = items.filter { !it.isVoice && it.category() == UsageCategory.DATA }
+        val general = data.filter { !it.isDirectional() }
+        val directional = data.filter { it.isDirectional() }
         val voice = items.filter { it.category() == UsageCategory.VOICE }
         return QuotaSummary(
-            totalMB = data.sumOf { it.total },
-            usedMB = data.sumOf { it.used },
-            remainingMB = data.sumOf { it.remaining },
-            carryoverTotalMB = data.filter { it.isCarryover }.sumOf { it.total },
-            carryoverRemainingMB = data.filter { it.isCarryover }.sumOf { it.remaining },
+            totalMB = general.sumOf { it.total },
+            usedMB = general.sumOf { it.used },
+            remainingMB = general.sumOf { it.remaining },
+            carryoverTotalMB = general.filter { it.isCarryover }.sumOf { it.total },
+            carryoverRemainingMB = general.filter { it.isCarryover }.sumOf { it.remaining },
             voiceTotalMinutes = voice.sumOf { it.total },
             voiceUsedMinutes = voice.sumOf { it.used },
             purchaseMB = purchaseMB,
             itemCount = items.size,
+            directionalTotalMB = directional.sumOf { it.total },
+            directionalUsedMB = directional.sumOf { it.used },
+            directionalRemainingMB = directional.sumOf { it.remaining },
         )
     }
 

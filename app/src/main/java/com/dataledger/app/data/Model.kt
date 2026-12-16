@@ -55,6 +55,10 @@ fun QuotaItem.category(): UsageCategory {
     }
 }
 
+/** 定向流量：不计入通用流量总量，单独展示 */
+fun QuotaItem.isDirectional(): Boolean =
+    !isVoice && (resource.contains("定向") || packageName.contains("定向"))
+
 /** 一次短信查询得到的完整快照（同运营商同账期同卡覆盖保存，避免重复累加） */
 data class UsageSnapshot(
     val id: Long,
