@@ -151,14 +151,50 @@ fun SettingsScreen(
 @Composable
 private fun SettingsCard(title: String, content: @Composable () -> Unit) {
     val spacing = LocalSpacing.current
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(spacing.md),
-        ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = spacing.xs),
+        )
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(spacing.xs),
+            ) {
+                content()
+            }
         }
+    }
+}
+
+@Composable
+private fun SettingRow(
+    title: String,
+    description: String? = null,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
+) {
+    val spacing = LocalSpacing.current
+    Row(
+        modifier = modifier.fillMaxWidth().padding(vertical = spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.xxs),
+        ) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (description != null) {
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        trailing?.invoke()
     }
 }
 
@@ -190,12 +226,15 @@ private fun AppearanceSection(config: UiConfig, onUpdate: (UiConfig) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("动态取色", style = MaterialTheme.typography.titleMedium)
-            }
-            Switch(
-                checked = config.dynamicColor,
-                onCheckedChange = { onUpdate(config.copy(dynamicColor = it)) },
+            SettingRow(
+                title = "动态取色",
+                modifier = Modifier.weight(1f),
+                trailing = {
+                    Switch(
+                        checked = config.dynamicColor,
+                        onCheckedChange = { onUpdate(config.copy(dynamicColor = it)) },
+                    )
+                },
             )
         }
     }
@@ -512,15 +551,12 @@ private fun AiSettingsSection(
     var instruction by remember(config) { mutableStateOf(config.hintInstruction) }
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("启用 AI 短信解析", style = MaterialTheme.typography.titleMedium)
-            }
-            Switch(checked = enabled, onCheckedChange = { enabled = it })
-        }
+        SettingRow(
+            title = "启用 AI 短信解析",
+            trailing = {
+                Switch(checked = enabled, onCheckedChange = { enabled = it })
+            },
+        )
         OutlinedTextField(
             value = baseUrl,
             onValueChange = { baseUrl = it },
@@ -569,24 +605,18 @@ private fun AiSettingsSection(
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth(),
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("生成配文提示", style = MaterialTheme.typography.titleMedium)
-            }
-            Switch(checked = hintEnabled, onCheckedChange = { hintEnabled = it })
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("自动查询共享流量", style = MaterialTheme.typography.titleMedium)
-            }
-            Switch(checked = autoShareQuery, onCheckedChange = { autoShareQuery = it })
-        }
+        SettingRow(
+            title = "生成配文提示",
+            trailing = {
+                Switch(checked = hintEnabled, onCheckedChange = { hintEnabled = it })
+            },
+        )
+        SettingRow(
+            title = "自动查询共享流量",
+            trailing = {
+                Switch(checked = autoShareQuery, onCheckedChange = { autoShareQuery = it })
+            },
+        )
         OutlinedTextField(
             value = instruction,
             onValueChange = { instruction = it },
