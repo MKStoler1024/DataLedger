@@ -101,11 +101,6 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(top = spacing.lg)) {
                     HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
                     Text("定时查询", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = "WorkManager 周期任务：按间隔发送查询短信，开机后自动恢复。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
             item(key = "schedule-section", contentType = "schedule") {
@@ -152,9 +147,7 @@ fun SettingsScreen(
                     HorizontalDivider(modifier = Modifier.padding(bottom = spacing.sm))
                     Text("说明", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        text = "· 短信解析顺序：AI（若启用且配置完整）→ 失败回退本地规则；\n" +
-                            "· 电信 108 已按真机格式逐条解析「套餐 / 资源 / 总量 / 已使用 / (上月结转)」；\n" +
-                            "· 启用 AI 后，短信正文会发送到所填 API 地址，API Key 与本机账本保存在同一数据文件中。",
+                        text = "短信解析顺序：AI（若启用）→ 失败回退本地规则。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -193,12 +186,7 @@ private fun AppearanceSection(config: UiConfig, onUpdate: (UiConfig) -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("动态取色（Material You）", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "Android 12+ 跟随壁纸取色；关闭后使用内置主题色",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("动态取色", style = MaterialTheme.typography.titleMedium)
             }
             Switch(
                 checked = config.dynamicColor,
@@ -454,11 +442,6 @@ private fun AiSettingsSection(config: AiConfig, onSave: (AiConfig) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("启用 AI 短信解析", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "关闭时只使用本地规则；开启后短信正文会发送到下方 API 地址。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Switch(checked = enabled, onCheckedChange = { enabled = it })
         }
@@ -491,11 +474,6 @@ private fun AiSettingsSection(config: AiConfig, onSave: (AiConfig) -> Unit) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("生成配文提示", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "AI 在解析结果里附带一句消费提示，显示在运营商卡片上。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Switch(checked = hintEnabled, onCheckedChange = { hintEnabled = it })
         }

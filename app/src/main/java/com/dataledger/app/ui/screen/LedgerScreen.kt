@@ -152,11 +152,6 @@ fun LedgerScreen(
                             verticalArrangement = Arrangement.spacedBy(spacing.sm),
                         ) {
                             Text("需要「使用情况访问」权限", style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                text = "用于读取系统统计的本机移动流量与 App 排行，与运营商短信余量互为校验。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
                             Button(
                                 onClick = {
                                     runCatching {
@@ -190,7 +185,7 @@ fun LedgerScreen(
             if (purchases.isEmpty()) {
                 item(key = "purchase-empty", contentType = "status") {
                     Text(
-                        text = "还没有记录，点击右下角记一笔套餐外购买（流量包/加油包等）。",
+                        text = "还没有记录，点右下角记一笔。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -246,7 +241,7 @@ private fun LocalUsageCard(usage: LocalUsageResult.Ok, sims: List<SimCard>) {
             Text("本机移动数据已用", style = MaterialTheme.typography.titleMedium)
             Text(formatMB(totalMB), style = MaterialTheme.typography.headlineMedium)
             Text(
-                text = "由系统 NetworkStatsManager 统计，本账期（按结算日）移动数据",
+                text = "本账期移动数据（按结算日）",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

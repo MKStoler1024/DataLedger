@@ -122,7 +122,7 @@ fun DashboardScreen(
                 DashboardUiState.Loading -> LoadingView()
                 DashboardUiState.Empty -> EmptyState(
                     title = "还没有流量数据",
-                    description = "向运营商发送一次免费短信指令，回复后会自动解析为套餐余量与结转明细。",
+                    description = "发送一次短信查询即可。",
                     actionLabel = "去查询",
                     onAction = onNavigateToQuery,
                 )

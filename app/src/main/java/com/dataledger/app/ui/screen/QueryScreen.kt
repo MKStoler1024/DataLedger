@@ -249,11 +249,6 @@ private fun QueryScaffold(
                         verticalArrangement = Arrangement.spacedBy(spacing.sm),
                     ) {
                         Text("${selected.displayName} 套餐余量", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            text = "发送 ${selected.dataQuery} 至 ${selected.smsNumber}，回复自动解析",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                         Button(
                             onClick = {
                                 timedOut = false
@@ -277,7 +272,7 @@ private fun QueryScaffold(
 
             item(key = "note", contentType = "note") {
                 Text(
-                    text = "发送后结果会自动显示在下方；AI 解析可能需要十几秒。",
+                    text = "发送后结果自动显示在下方。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -304,7 +299,7 @@ private fun QueryScaffold(
                     item(key = "timeout", contentType = "status") {
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = "等待超时：90 秒内未收到运营商回复。请确认短信已发出、运营商没有延迟，然后重试。",
+                                text = "等待超时，请确认短信已发出后重试。",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.padding(spacing.lg),
