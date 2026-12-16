@@ -56,6 +56,7 @@ import com.dataledger.app.ui.theme.LocalSpacing
 import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatMinutes
 import com.dataledger.app.ui.util.formatTimestamp
+import kotlinx.coroutines.delay
 
 /**
  * 权限与 SIM 检测壳：
@@ -127,6 +128,7 @@ private fun QueryScaffold(
     val selected = runCatching { Carrier.valueOf(selectedName) }.getOrDefault(Carrier.TELECOM)
     var selectedSubId by rememberSaveable { mutableStateOf(-1) }
     var waitingSince by rememberSaveable { mutableStateOf(0L) }
+    var timedOut by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(sims, detectedCarrier) {
         if (selectedName.isEmpty()) {
@@ -142,11 +144,31 @@ private fun QueryScaffold(
     val latest = snapshots
         .filter { it.carrier == selected && (subId == null || it.subId == null || it.subId == subId) }
         .maxByOrNull { it.fetchedAt }
-    val waiting = waitingSince > 0 && (latest == null || latest.fetchedAt < waitingSince)
+    // 等待完成判断不区分卡归属：只要该运营商有空快照晚于发送时间就算回复到了
+    val newestForCarrier = snapshots.filter { it.carrier == selected }.maxByOrNull { it.fetchedAt }
+    val waiting = waitingSince > 0 && (newestForCarrier == null || newestForCarrier.fetchedAt < waitingSince)
 
-    LaunchedEffect(latest?.fetchedAt, waitingSince) {
-        if (waitingSince > 0 && latest != null && latest.fetchedAt >= waitingSince) {
+    LaunchedEffect(newestForCarrier?.fetchedAt, waitingSince) {
+        if (waitingSince > 0 && newestForCarrier != null && newestForCarrier.fetchedAt >= waitingSince) {
             waitingSince = 0L
+            timedOut = false
+        }
+    }
+
+    // 切换运营商/卡时清除等待态，避免把另一张卡的等待误显示出来
+    LaunchedEffect(selectedName, selectedSubId) {
+        waitingSince = 0L
+        timedOut = false
+    }
+
+    // 90 秒没等到回复 → 结束等待并给出超时提示
+    LaunchedEffect(waitingSince) {
+        if (waitingSince > 0) {
+            delay(90_000)
+            if (waitingSince > 0) {
+                waitingSince = 0L
+                timedOut = true
+            }
         }
     }
 
@@ -239,6 +261,7 @@ private fun QueryScaffold(
                         )
                         Button(
                             onClick = {
+                                timedOut = false
                                 waitingSince = System.currentTimeMillis()
                                 onSend(selected, selected.dataQuery, subId)
                             },
@@ -282,6 +305,18 @@ private fun QueryScaffold(
                     }
                 }
             } else {
+                if (timedOut) {
+                    item(key = "timeout", contentType = "status") {
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "等待超时：90 秒内未收到运营商回复。请确认短信已发出、运营商没有延迟，然后重试。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(spacing.lg),
+                            )
+                        }
+                    }
+                }
                 val snap = latest
                 if (snap != null) {
                     item(key = "result-title", contentType = "title") {

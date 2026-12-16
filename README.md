@@ -2,6 +2,10 @@
 
 手机端流量监测 + 账本应用：短信自动查询运营商套餐余量（按电信 108 真机格式结构化解析），可选 AI API 解析与配文提示，月度归零、结转识别、套餐外购买全记录。Material Design 3（Jetpack Compose），Android 9（API 28）为底线。
 
+## 许可证
+
+本项目以 **GNU General Public License v3.0（GPL-3.0-only）** 发布，详见 [LICENSE](LICENSE)。
+
 ## 市调结论（为什么自建）
 
 | 方案 | 成熟度 | 问题 |
