@@ -43,7 +43,6 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             QueryScheduler.apply(app, repo.state.value.scheduleConfig)
-            // 旧快照（subId=null）自动归属到匹配的 SIM，避免双卡筛选后变成“谁都不算”
             repo.state.value.snapshots
                 .filter { it.subId == null }
                 .forEach { snap ->
