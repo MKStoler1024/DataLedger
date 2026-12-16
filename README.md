@@ -104,13 +104,19 @@ AI 必须输出的标准化 JSON（`AiResultParser` 严格校验，数字非负�
 | lifecycle | 2.11.1 |
 
 ```bash
-# Windows 中文路径建议直接调 wrapper jar；或 Android Studio 打开项目同步
-java -cp gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:assembleDebug
-# 单元测试（解析/账期/引擎）
-java -cp gradle\wrapper\gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest
+# 本机已配好最小环境（tools/：JDK 21 + Android SDK 37.2 + build-tools），一键构建：
+.\tools\build-android.ps1
+# 等价于在 DataLedger 下：
+#   java -cp gradle/wrapper/gradle-wrapper.jar org.gradle.wrapper.GradleWrapperMain :app:testDebugUnitTest :app:assembleDebug
 ```
 
-**本机状态**：当前机器没有 Android SDK/Gradle，未在本机编译运行；解析规则已用等价 Python 脚本验证截图文本、并配有 JUnit 单测（`SmsParserTest` / `AiResultParserTest` / `LedgerEngineTest`）。首次到有 SDK 的环境需实际跑一次：
+### 验证结果（2026-12-16）
+
+- 本机：`:app:testDebugUnitTest` 通过（14 个测试：SmsParser 6 / AiResultParser 4 / LedgerEngine 4），`:app:assembleDebug` 通过，产出 `app/build/outputs/apk/debug/app-debug.apk`（约 63MB）
+- 云端 GitHub Actions：`.github/workflows/android.yml`，仓库 [MKStoler1024/DataLedger](https://github.com/MKStoler1024/DataLedger)（私有），push 自动跑单测 + 打包 + 上传 APK 产物，最近一次运行通过（5m28s）
+- 仍存留的 deprecation 警告（不阻断构建）：`PasswordVisualTransformation`、旧版 `Slider` 重载，后续按 material3 新 API 迁移
+
+首次使用：
 
 1. 「设置」→ 选运营商、归零日；如需 AI 填地址/模型/Key 并保存
 2. 「查询」→ 选电信 → 发送查询（授权短信权限）
