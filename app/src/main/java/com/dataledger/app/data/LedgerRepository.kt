@@ -101,6 +101,14 @@ class LedgerRepository private constructor(context: Context) {
         s.copy(aiConfig = config)
     }
 
+    fun updateUiConfig(config: UiConfig) = commit { s ->
+        s.copy(uiConfig = config)
+    }
+
+    fun updateScheduleConfig(config: ScheduleConfig) = commit { s ->
+        s.copy(scheduleConfig = config)
+    }
+
     companion object {
         @Volatile private var INSTANCE: LedgerRepository? = null
 

@@ -77,7 +77,12 @@ private fun DashboardContent(carriers: List<CarrierDashboard>) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
+        contentPadding = PaddingValues(
+            start = spacing.lg,
+            end = spacing.lg,
+            top = spacing.sm,
+            bottom = spacing.fabClearance,
+        ),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
         item(key = "total", contentType = "total") {

@@ -10,6 +10,7 @@ activityCompose = "1.13.0"
 lifecycle = "2.11.1"
 navigationCompose = "2.10.2"
 materialIconsExtended = "1.7.8"
+work = "2.12.0"
 junit = "4.13.2"
 
 [libraries]
@@ -27,6 +28,8 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIconsExtended" }
+# WorkManager 2.12.0：Google Maven maven-metadata.xml 最新 stable（2026-12-16 核验）
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "work" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 

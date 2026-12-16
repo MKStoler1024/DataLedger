@@ -124,7 +124,12 @@ fun LedgerScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
+                    contentPadding = PaddingValues(
+                        start = spacing.lg,
+                        end = spacing.lg,
+                        top = spacing.sm,
+                        bottom = spacing.fabClearance,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(spacing.sm),
                 ) {
                     items(shown, key = { it.id }, contentType = { it.kind.name }) { record ->

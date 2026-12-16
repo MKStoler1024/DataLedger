@@ -4,48 +4,44 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
-import com.dataledger.app.data.Carrier
-import com.dataledger.app.data.LedgerRepository
-import com.dataledger.app.ledger.LedgerEngine
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import android.util.Log
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 
 /**
- * 运营商回复短信 → 解析 → 按账期覆盖快照 + 事件流水。
- * 解析顺序：AI API（已启用且配置完整）→ 失败/未启用则回退本地规则 SmsParser。
+ * 运营商回复短信入口（10001 / 10086 / 10010）。
+ *
+ * BroadcastReceiver 有约 10 秒的 ANR 超时，绝不能在 onReceive/goAsync 里等 AI 网络请求；
+ * 这里只做：按发件人拼接长短信分片 → 写入待处理队列 → 入队 WorkManager → 立即返回。
+ * AI 解析在 SmsProcessWorker 中执行（失败回退本地规则）。
  */
 class SmsReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
-        val pending = goAsync()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                val repo = LedgerRepository.get(context)
-                val engine = LedgerEngine()
-                val now = System.currentTimeMillis()
-                for (msg in messages) {
-                    val sender = msg.displayOriginatingAddress ?: continue
-                    val body = msg.messageBody ?: continue
-                    val carrier = Carrier.fromSender(sender) ?: continue
 
-                    val ai = repo.state.value.aiConfig
-                    val parsed = if (ai.enabled) {
-                        AiSmsInterpreter.interpret(ai, carrier, sender, body)
-                    } else {
-                        null
-                    } ?: SmsParser.parse(sender, body) ?: continue
-
-                    val resetDay = repo.state.value.plan(parsed.carrier).resetDay
-                    val periodKey = engine.currentPeriod(now, resetDay)
-                    repo.ingestSms(parsed.carrier, parsed, periodKey, now)
-                }
-            } finally {
-                pending.finish()
-            }
+        val parts = messages.mapNotNull { msg ->
+            val sender = msg.displayOriginatingAddress ?: return@mapNotNull null
+            val body = msg.messageBody ?: ""
+            sender to body
         }
+        val bodies = SmsParts.concat(parts)
+        if (bodies.isEmpty()) return
+
+        val now = System.currentTimeMillis()
+        val pending = bodies.map { (sender, body) -> PendingSms(sender, body, now) }
+        val appContext = context.applicationContext
+
+        SmsQueue.enqueue(appContext, pending)
+        Log.i(TAG, "短信入队: senders=${bodies.keys} totalChars=${bodies.values.sumOf { it.length }}")
+
+        WorkManager.getInstance(appContext).enqueue(
+            OneTimeWorkRequestBuilder<SmsProcessWorker>().build()
+        )
+    }
+
+    private companion object {
+        const val TAG = "DataLedger"
     }
 }

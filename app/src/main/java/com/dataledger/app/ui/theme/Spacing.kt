@@ -18,6 +18,8 @@ data class AppSpacing(
     val lg: Dp = 16.dp,
     val xl: Dp = 24.dp,
     val xxl: Dp = 32.dp,
+    /** space900：给列表底部留出 FAB 高度，避免悬浮按钮压住最后一条内容 */
+    val fabClearance: Dp = 72.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { AppSpacing() }

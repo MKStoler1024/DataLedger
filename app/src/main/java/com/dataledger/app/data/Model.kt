@@ -73,6 +73,34 @@ data class PlanConfig(
     val resetDay: Int = 1,
 )
 
+/** 外观设置：亮暗色手动控制 + 动态取色开关 */
+enum class ThemeMode(val label: String) {
+    SYSTEM("跟随系统"),
+    LIGHT("浅色"),
+    DARK("深色");
+
+    companion object {
+        fun fromName(name: String): ThemeMode = entries.firstOrNull { it.name == name } ?: SYSTEM
+    }
+}
+
+data class UiConfig(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColor: Boolean = true,
+)
+
+/** 定时查询配置：周期发送查询短信；完成时可按开关发系统通知 */
+data class ScheduleConfig(
+    val enabled: Boolean = false,
+    val intervalHours: Int = 6,
+    val carrier: Carrier = Carrier.TELECOM,
+    val notifyOnComplete: Boolean = true,
+) {
+    companion object {
+        val INTERVAL_OPTIONS = listOf(1, 3, 6, 12, 24)
+    }
+}
+
 /**
  * AI 短信解析配置（OpenAI 兼容 chat/completions 接口）。
  * 默认关闭；开启后短信正文会发送到 baseUrl，Key 仅保存在本机数据文件。
@@ -93,6 +121,8 @@ data class LedgerState(
     val records: List<LedgerRecord> = emptyList(),
     val plans: Map<Carrier, PlanConfig> = emptyMap(),
     val aiConfig: AiConfig = AiConfig(),
+    val uiConfig: UiConfig = UiConfig(),
+    val scheduleConfig: ScheduleConfig = ScheduleConfig(),
 ) {
     fun plan(carrier: Carrier): PlanConfig = plans[carrier] ?: PlanConfig(carrier)
 }

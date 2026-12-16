@@ -10,8 +10,13 @@ import com.dataledger.app.data.LedgerRecord
 import com.dataledger.app.data.LedgerRepository
 import com.dataledger.app.data.PlanConfig
 import com.dataledger.app.data.RecordKind
+import com.dataledger.app.data.ScheduleConfig
+import com.dataledger.app.data.UiConfig
+import com.dataledger.app.data.LedgerState
 import com.dataledger.app.ledger.LedgerEngine
+import com.dataledger.app.sms.QueryScheduler
 import com.dataledger.app.sms.SmsQuery
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -21,12 +26,23 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class LedgerViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repo = LedgerRepository.get(application)
     private val engine = LedgerEngine()
     private val retry = MutableStateFlow(0)
+
+    init {
+        // 应用启动/升级后幂等恢复定时任务（开机由 BootReceiver 再恢复一次）
+        viewModelScope.launch(Dispatchers.IO) {
+            QueryScheduler.apply(getApplication<Application>(), repo.state.value.scheduleConfig)
+        }
+    }
+
+    val ledgerState: StateFlow<LedgerState> =
+        repo.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LedgerState())
 
     val dashboard: StateFlow<DashboardUiState> =
         combine(repo.state, retry) { state, _ -> state }
@@ -52,6 +68,14 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
         repo.state.map { it.aiConfig }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiConfig())
 
+    val uiConfig: StateFlow<UiConfig> =
+        repo.state.map { it.uiConfig }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiConfig())
+
+    val scheduleConfig: StateFlow<ScheduleConfig> =
+        repo.state.map { it.scheduleConfig }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScheduleConfig())
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -60,31 +84,52 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun sendSms(context: Context, carrier: Carrier, command: String) {
-        try {
-            SmsQuery.sendQuery(context, carrier, command)
-            _messages.tryEmit("已发送 $command → ${carrier.smsNumber}")
-        } catch (e: Exception) {
-            _messages.tryEmit("短信发送失败：${e.message ?: "请检查短信权限"}")
+        val appContext = context.applicationContext
+        // SmsManager 调用/OEM 实现可能阻塞，不能在主线程执行
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                SmsQuery.sendQuery(appContext, carrier, command)
+                _messages.tryEmit("已发送 $command → ${carrier.smsNumber}")
+            } catch (e: Exception) {
+                _messages.tryEmit("短信发送失败：${e.message ?: "请检查短信权限"}")
+            }
         }
     }
 
     fun addRecord(carrier: Carrier, kind: RecordKind, amount: Double, note: String) {
-        repo.addRecord(carrier, kind, amount, note)
+        viewModelScope.launch(Dispatchers.IO) { repo.addRecord(carrier, kind, amount, note) }
     }
 
     fun deleteRecord(record: LedgerRecord) {
-        repo.deleteRecord(record.id)
+        viewModelScope.launch(Dispatchers.IO) { repo.deleteRecord(record.id) }
     }
 
     fun undoDelete(record: LedgerRecord) {
-        repo.restoreRecord(record)
+        viewModelScope.launch(Dispatchers.IO) { repo.restoreRecord(record) }
     }
 
     fun updatePlan(plan: PlanConfig) {
-        repo.updatePlan(plan)
+        viewModelScope.launch(Dispatchers.IO) { repo.updatePlan(plan) }
     }
 
     fun updateAiConfig(config: AiConfig) {
-        repo.updateAiConfig(config)
+        viewModelScope.launch(Dispatchers.IO) { repo.updateAiConfig(config) }
+    }
+
+    fun updateUiConfig(config: UiConfig) {
+        viewModelScope.launch(Dispatchers.IO) { repo.updateUiConfig(config) }
+    }
+
+    fun updateScheduleConfig(config: ScheduleConfig) {
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.updateScheduleConfig(config)
+            QueryScheduler.apply(getApplication<Application>(), config)
+        }
+    }
+
+    /** 立即测试定时查询完整链路（发送 → 回复 → AI 解析 → 通知） */
+    fun runScheduledQueryNow() {
+        QueryScheduler.runTestNow(getApplication<Application>())
+        _messages.tryEmit("已触发定时查询测试")
     }
 }

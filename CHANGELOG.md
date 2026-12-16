@@ -1,5 +1,17 @@
 # 变更记录（遵循 Android-MD3-Knowledge 开发规则：每次改动同步本文件）
 
+## 0.3.0 — 2026-12-16
+- 修复长短信分片：按发件人拼接 PDU 分片后再解析（真机 5 片/302 字验证：AI 解析 6 条、含结转/AI 提示）
+- 修复 ANR：SMS 广播只入队 `SmsQueue` + 入队 WorkManager，AI 调用移到 `SmsProcessWorker`；发送短信/写盘也移出主线程；AI 读取超时放宽到 60s 并加失败日志
+- 设置-外观：手动主题模式（跟随系统/浅色/深色）+ 动态取色开关；系统栏图标跟随应用主题
+- 设置-定时查询：间隔（1/3/6/12/24h）/ 运营商 / 开关；`PeriodicWorkRequest` 周期任务；「立即测试一次」走完整链路
+- 开机自启动：`BootReceiver` 恢复定时查询；`RECEIVE_BOOT_COMPLETED`
+- 查询完成系统通知：`QueryNotifier`（通道 query_complete，通知权限），设置开关控制
+- 查询页：发送后显示等待状态，回复到达后展示汇总/结转/语音/AI 提示/分条明细
+- 列表底部留白 `space900`(72dp)，避免 FAB 遮挡内容
+- 真机专项验证（RMX6699 / Android 17 / SDK 37）：单测 + 构建通过；实测 AI 6.3s/7.9s/5.5s 返回、无 ANR、通知与周期 Job 已注册
+
+
 ## 0.2.1 — 2026-12-16
 - 修复通用兜底解析窗口：关键词后的数值才计入（`SmsParserTest.genericFallbackForOtherCarriers`）
 - 替换 `SmsManager.getDefault()`（API 31+ 用 getSystemService）与 `Icons.Filled.Send`（AutoMirrored）

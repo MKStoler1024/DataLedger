@@ -111,8 +111,10 @@ fun LedgerApp(vm: LedgerViewModel) {
                 )
             }
             composable(Dest.Query.route) {
+                val ledger by vm.ledgerState.collectAsStateWithLifecycle()
                 QueryScreen(
                     onSend = { carrier, command -> vm.sendSms(context, carrier, command) },
+                    snapshots = ledger.snapshots,
                 )
             }
             composable(Dest.Ledger.route) {
@@ -127,11 +129,18 @@ fun LedgerApp(vm: LedgerViewModel) {
             composable(Dest.Settings.route) {
                 val plans by vm.plans.collectAsStateWithLifecycle()
                 val aiConfig by vm.aiConfig.collectAsStateWithLifecycle()
+                val uiConfig by vm.uiConfig.collectAsStateWithLifecycle()
+                val scheduleConfig by vm.scheduleConfig.collectAsStateWithLifecycle()
                 SettingsScreen(
                     plans = plans,
                     aiConfig = aiConfig,
+                    uiConfig = uiConfig,
+                    scheduleConfig = scheduleConfig,
                     onUpdatePlan = vm::updatePlan,
                     onUpdateAiConfig = vm::updateAiConfig,
+                    onUpdateUiConfig = vm::updateUiConfig,
+                    onUpdateScheduleConfig = vm::updateScheduleConfig,
+                    onTestScheduledQuery = vm::runScheduledQueryNow,
                 )
             }
         }

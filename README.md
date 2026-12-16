@@ -17,13 +17,18 @@
 ## 技术路线
 
 ```
-用户点「发送查询」→ SmsQuery 发免费指令 → 运营商回复
-   → SmsReceiver（只认 10001/10086/10010）
-   → 若 AI 已启用：AiSmsInterpreter 调 OpenAI 兼容接口 → AiResultParser 严格校验标准化 JSON
-   → 失败/未启用：回退本地 SmsParser（正则结构化解析）
-   → LedgerRepository 按「运营商 + 账期」覆盖保存快照（重复查询不累加）
+用户点「发送查询」/ 定时 Worker → SmsQuery 发免费指令 → 运营商回复（长短信会拆成多个 PDU 分片）
+   → SmsReceiver：按发件人拼接分片 → 写入 SmsQueue → 入队 WorkManager（立即返回，不阻塞广播）
+   → SmsProcessWorker（后台）：
+       AI 已启用 → AiSmsInterpreter（OpenAI 兼容，读超时 60s）→ AiResultParser 严格校验 JSON
+       失败/未启用 → 本地 SmsParser（正则结构化解析）
+       → LedgerRepository 按「运营商 + 账期」覆盖保存快照（重复查询不累加）
+       → notifyOnComplete 时发系统通知（QueryNotifier）
    → LedgerEngine 汇总：剩余 / 结转 / 语音 / 套餐外购买
+   → 查询页 / 仪表盘通过 StateFlow 自动刷新显示结果
 ```
+
+**为什么不用 goAsync 等 AI**：BroadcastReceiver 约 10 秒就会 ANR（真机实测 AI 17 秒即触发 `ANR in com.dataledger.app`，Reason 为 `SMS_RECEIVED` 广播）。所以接收器只做毫秒级入队，AI 解析交给 WorkManager Worker。
 
 短信指令（公开核实；电信 108 格式已用真机截图核实）：
 
@@ -89,6 +94,14 @@ AI 必须输出的标准化 JSON（`AiResultParser` 严格校验，数字非负�
 - **套餐外购买**：购买确认短信自动记流水，或流水页手动「记一笔」，按账期累计
 - **话费余额**：余额回复记 BILL 流水（金额单位元）
 - 上期快照仍在时，仪表盘标注「上期数据 · 待重新查询」
+
+## 外观 / 定时查询 / 通知
+
+- **外观**（设置页）：主题模式 跟随系统 / 浅色 / 深色（手动立即生效并持久化）+ 动态取色开关；系统栏图标明暗跟随应用主题
+- **定时查询**（设置页）：开关、运营商、间隔（1/3/6/12/24 小时）；`PeriodicWorkRequest` 唯一周期任务；「立即测试一次」走完整链路（发送 → 回复 → AI 解析 → 通知）
+- **开机自启动**：`BOOT_COMPLETED` → `BootReceiver` 幂等恢复定时任务；应用启动时也会重新应用一次
+- **查询完成系统通知**：发送回复解析成功后发通知（剩余/结转/AI 提示），受设置开关控制，Android 13+ 会请求通知权限
+- **查询页结果**：点「发送查询」后显示“已发送，等待运营商回复…”；回复解析完成自动显示最近一次查询的汇总、AI 提示与分条明细
 
 ## 构建
 

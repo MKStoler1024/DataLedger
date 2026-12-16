@@ -87,6 +87,16 @@ class LedgerStore(context: Context) {
             put("hintEnabled", state.aiConfig.hintEnabled)
             put("hintInstruction", state.aiConfig.hintInstruction)
         })
+        root.put("ui", JSONObject().apply {
+            put("themeMode", state.uiConfig.themeMode.name)
+            put("dynamicColor", state.uiConfig.dynamicColor)
+        })
+        root.put("schedule", JSONObject().apply {
+            put("enabled", state.scheduleConfig.enabled)
+            put("intervalHours", state.scheduleConfig.intervalHours)
+            put("carrier", state.scheduleConfig.carrier.name)
+            put("notifyOnComplete", state.scheduleConfig.notifyOnComplete)
+        })
         return root
     }
 
@@ -157,6 +167,27 @@ class LedgerStore(context: Context) {
                 hintInstruction = ai.optString("hintInstruction"),
             )
         } ?: AiConfig()
-        return LedgerState(snapshots = snapshots, records = records, plans = plans, aiConfig = aiConfig)
+        val uiConfig = root.optJSONObject("ui")?.let { ui ->
+            UiConfig(
+                themeMode = ThemeMode.fromName(ui.optString("themeMode", ThemeMode.SYSTEM.name)),
+                dynamicColor = ui.optBoolean("dynamicColor", true),
+            )
+        } ?: UiConfig()
+        val scheduleConfig = root.optJSONObject("schedule")?.let { s ->
+            ScheduleConfig(
+                enabled = s.optBoolean("enabled", false),
+                intervalHours = s.optInt("intervalHours", 6).coerceIn(1, 24),
+                carrier = runCatching { Carrier.valueOf(s.optString("carrier", "TELECOM")) }.getOrDefault(Carrier.TELECOM),
+                notifyOnComplete = s.optBoolean("notifyOnComplete", true),
+            )
+        } ?: ScheduleConfig()
+        return LedgerState(
+            snapshots = snapshots,
+            records = records,
+            plans = plans,
+            aiConfig = aiConfig,
+            uiConfig = uiConfig,
+            scheduleConfig = scheduleConfig,
+        )
     }
 }

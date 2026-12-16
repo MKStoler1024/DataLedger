@@ -1,5 +1,6 @@
 package com.dataledger.app.sms
 
+import android.util.Log
 import com.dataledger.app.data.AiConfig
 import com.dataledger.app.data.Carrier
 import kotlinx.coroutines.Dispatchers
@@ -12,11 +13,12 @@ import java.net.URL
 /**
  * 调用用户配置的 OpenAI 兼容 chat/completions 接口解析短信。
  * 任何网络/鉴权/格式错误都返回 null，由调用方回退到本地 SmsParser（不阻塞记账）。
+ * 运行在 WorkManager Worker 中（不在广播接收器里），因此超时可以放宽到 60 秒。
  */
 object AiSmsInterpreter {
-
-    private const val CONNECT_TIMEOUT_MS = 10_000
-    private const val READ_TIMEOUT_MS = 25_000
+    private const val TAG = "DataLedger"
+    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val READ_TIMEOUT_MS = 60_000
     private const val MAX_RESPONSE_CHARS = 200_000
 
     private const val DEFAULT_RULES = """你是手机流量账单解析器。输入是运营商（中国电信/中国移动/中国联通）查询回复短信。
@@ -61,6 +63,7 @@ object AiSmsInterpreter {
         if (!config.enabled || config.baseUrl.isBlank() || config.model.isBlank() || config.apiKey.isBlank()) {
             return@withContext null
         }
+        val startedAt = System.currentTimeMillis()
         runCatching {
             val payload = JSONObject().apply {
                 put("model", config.model)
@@ -86,15 +89,25 @@ object AiSmsInterpreter {
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
                 val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty().take(MAX_RESPONSE_CHARS)
-                if (code !in 200..299) return@runCatching null
+                if (code !in 200..299) {
+                    Log.w(TAG, "AI 接口返回 HTTP $code: ${text.take(200)}")
+                    return@runCatching null
+                }
                 val content = JSONObject(text)
                     .optJSONArray("choices")?.optJSONObject(0)
                     ?.optJSONObject("message")?.optString("content").orEmpty()
-                if (content.isBlank()) return@runCatching null
-                AiResultParser.parse(content, carrier, body)
+                if (content.isBlank()) {
+                    Log.w(TAG, "AI 响应缺少 choices[0].message.content")
+                    return@runCatching null
+                }
+                val parsed = AiResultParser.parse(content, carrier, body)
+                Log.i(TAG, "AI 返回 ${content.length} 字符，用时 ${System.currentTimeMillis() - startedAt}ms，校验=${if (parsed != null) "通过" else "失败"}")
+                parsed
             } finally {
                 conn.disconnect()
             }
+        }.onFailure {
+            Log.w(TAG, "AI 调用失败，用时 ${System.currentTimeMillis() - startedAt}ms: ${it.javaClass.simpleName}: ${it.message}")
         }.getOrNull()
     }
 }
