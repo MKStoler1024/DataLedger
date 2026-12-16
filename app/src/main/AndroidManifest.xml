@@ -57,12 +57,17 @@
             </intent-filter>
         </receiver>
 
-        <!-- 开机自启动：恢复定时查询任务 -->
+        <!-- 开机 / 时间时区变化 / 精确闹钟授权变化 / 应用更新：重排定时 -->
         <receiver
             android:name=".sms.BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

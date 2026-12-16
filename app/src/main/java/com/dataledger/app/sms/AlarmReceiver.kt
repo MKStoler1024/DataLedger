@@ -13,12 +13,19 @@ import com.dataledger.app.util.DiagLog
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        val config = LedgerRepository.get(app).state.value.scheduleConfig
-        DiagLog.i("Alarm", "定时到点 enabled=${config.enabled} times=${config.times}")
-        val request = OneTimeWorkRequestBuilder<ScheduledQueryWorker>()
-            .setInputData(workDataOf(ScheduledQueryWorker.KEY_FORCE to true))
-            .build()
-        WorkManager.getInstance(app).enqueue(request)
-        QueryScheduler.apply(app, config)
+        val wake = (app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "DataLedger:alarm")
+        wake.acquire(10_000)
+        try {
+            val config = LedgerRepository.get(app).state.value.scheduleConfig
+            DiagLog.i("Alarm", "定时到点 enabled=${config.enabled} times=${config.times}")
+            val request = OneTimeWorkRequestBuilder<ScheduledQueryWorker>()
+                .setInputData(workDataOf(ScheduledQueryWorker.KEY_FORCE to true))
+                .build()
+            WorkManager.getInstance(app).enqueue(request)
+            QueryScheduler.apply(app, config)
+        } finally {
+            if (wake.isHeld) wake.release()
+        }
     }
 }

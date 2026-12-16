@@ -28,7 +28,16 @@ object QueryScheduler {
         val am = app.getSystemService(AlarmManager::class.java) ?: return
         val pending = alarmIntent(app)
         am.cancel(pending)
-        if (!config.enabled || config.times.isEmpty()) return
+        if (!config.enabled || config.times.isEmpty()) {
+            androidx.work.WorkManager.getInstance(app).cancelUniqueWork("schedule_reconcile")
+            return
+        }
+        // 每 30 分钟核对一次，防止漏触发/被系统清理
+        androidx.work.WorkManager.getInstance(app).enqueueUniquePeriodicWork(
+            "schedule_reconcile",
+            androidx.work.ExistingPeriodicWorkPolicy.KEEP,
+            androidx.work.PeriodicWorkRequestBuilder<ScheduleReconcileWorker>(30, java.util.concurrent.TimeUnit.MINUTES).build(),
+        )
 
         val next = nextTrigger(config.times, now) ?: return
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
