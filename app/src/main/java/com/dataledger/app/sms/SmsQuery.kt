@@ -3,6 +3,7 @@ package com.dataledger.app.sms
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.telephony.SmsManager
 import android.util.Log
 import com.dataledger.app.data.Carrier
@@ -17,7 +18,12 @@ object SmsQuery {
     private const val TAG = "DataLedger"
 
     fun sendQuery(context: Context, carrier: Carrier, command: String) {
-        val sms = SmsManager.getDefault()
+        val sms: SmsManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(SmsManager::class.java)
+        } else {
+            @Suppress("DEPRECATION") // API 28–30 没有 getSystemService(SmsManager) 可用
+            SmsManager.getDefault()
+        }
         val sentIntent = PendingIntent.getBroadcast(
             context.applicationContext,
             0,

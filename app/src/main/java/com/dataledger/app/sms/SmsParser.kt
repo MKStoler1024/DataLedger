@@ -170,7 +170,9 @@ object SmsParser {
         for (kw in keywords) {
             val idx = text.indexOf(kw)
             if (idx < 0) continue
-            val window = text.substring(maxOf(0, idx - 15), minOf(text.length, idx + kw.length + 40))
+            // 只取关键词之后的数值，避免把前一个数字误当成本关键词的值
+            val start = idx + kw.length
+            val window = text.substring(start, minOf(text.length, start + 40))
             val m = amountRegex.find(window) ?: continue
             return toMB(m.groupValues[1].toDouble(), m.groupValues[2].uppercase())
         }
