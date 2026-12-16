@@ -5,10 +5,10 @@
     android:viewportHeight="108">
     <!-- 图标内容来自设计稿 SVG，等比缩放并居中到 66dp 安全区 -->
     <group
-        android:scaleX="0.155"
-        android:scaleY="0.155"
-        android:translateX="11.92"
-        android:translateY="12.15">
+        android:scaleX="0.12"
+        android:scaleY="0.12"
+        android:translateX="21.42"
+        android:translateY="21.6">
         <path
             android:pathData="M165.7,277 A158.6,158.6 0 0 1 407.1,151.3"
             android:strokeColor="@color/ic_launcher_primary"
