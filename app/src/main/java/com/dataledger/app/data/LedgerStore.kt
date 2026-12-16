@@ -1,0 +1,162 @@
+package com.dataledger.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * 轻量 JSON 文件持久化（不引入 KSP/Room 插件，版本依赖更少）。
+ * 写入采用 tmp + rename，损坏时回退为空账本。
+ */
+class LedgerStore(context: Context) {
+    private val file = File(context.applicationContext.filesDir, "ledger.json")
+
+    @Synchronized
+    fun load(): LedgerState {
+        if (!file.exists()) return LedgerState()
+        return runCatching { decode(JSONObject(file.readText())) }.getOrElse { LedgerState() }
+    }
+
+    @Synchronized
+    fun save(state: LedgerState) {
+        val text = encode(state).toString()
+        val tmp = File(file.parentFile, "ledger.json.tmp")
+        tmp.writeText(text)
+        if (file.exists()) file.delete()
+        if (!tmp.renameTo(file)) {
+            file.writeText(text)
+            tmp.delete()
+        }
+    }
+
+    private fun encode(state: LedgerState): JSONObject {
+        val root = JSONObject()
+        root.put("snapshots", JSONArray().apply {
+            state.snapshots.forEach { s ->
+                put(JSONObject().apply {
+                    put("id", s.id)
+                    put("carrier", s.carrier.name)
+                    put("phoneNumber", s.phoneNumber ?: JSONObject.NULL)
+                    put("fetchedAt", s.fetchedAt)
+                    put("periodKey", s.periodKey)
+                    put("rawBody", s.rawBody)
+                    put("balanceYuan", s.balanceYuan?.let { it } ?: JSONObject.NULL)
+                    put("aiHint", s.aiHint ?: JSONObject.NULL)
+                    put("items", JSONArray().apply {
+                        s.items.forEach { i ->
+                            put(JSONObject().apply {
+                                put("packageName", i.packageName)
+                                put("resource", i.resource)
+                                put("unit", i.unit)
+                                put("total", i.total)
+                                put("used", i.used)
+                                put("isCarryover", i.isCarryover)
+                                put("isVoice", i.isVoice)
+                            })
+                        }
+                    })
+                })
+            }
+        })
+        root.put("records", JSONArray().apply {
+            state.records.forEach { r ->
+                put(JSONObject().apply {
+                    put("id", r.id)
+                    put("carrier", r.carrier.name)
+                    put("timestamp", r.timestamp)
+                    put("kind", r.kind.name)
+                    put("amount", r.amount)
+                    put("note", r.note)
+                })
+            }
+        })
+        root.put("plans", JSONArray().apply {
+            state.plans.values.forEach { p ->
+                put(JSONObject().apply {
+                    put("carrier", p.carrier.name)
+                    put("resetDay", p.resetDay)
+                })
+            }
+        })
+        root.put("ai", JSONObject().apply {
+            put("enabled", state.aiConfig.enabled)
+            put("baseUrl", state.aiConfig.baseUrl)
+            put("model", state.aiConfig.model)
+            put("apiKey", state.aiConfig.apiKey)
+            put("hintEnabled", state.aiConfig.hintEnabled)
+            put("hintInstruction", state.aiConfig.hintInstruction)
+        })
+        return root
+    }
+
+    private fun decode(root: JSONObject): LedgerState {
+        val snapshots = mutableListOf<UsageSnapshot>()
+        root.optJSONArray("snapshots")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val carrier = runCatching { Carrier.valueOf(o.getString("carrier")) }.getOrNull() ?: continue
+                val items = mutableListOf<QuotaItem>()
+                o.optJSONArray("items")?.let { ia ->
+                    for (j in 0 until ia.length()) {
+                        val io = ia.getJSONObject(j)
+                        items += QuotaItem(
+                            packageName = io.optString("packageName"),
+                            resource = io.optString("resource"),
+                            unit = io.optString("unit", "MB"),
+                            total = io.optDouble("total", 0.0),
+                            used = io.optDouble("used", 0.0),
+                            isCarryover = io.optBoolean("isCarryover", false),
+                            isVoice = io.optBoolean("isVoice", false),
+                        )
+                    }
+                }
+                snapshots += UsageSnapshot(
+                    id = o.optLong("id"),
+                    carrier = carrier,
+                    phoneNumber = if (o.isNull("phoneNumber")) null else o.optString("phoneNumber"),
+                    fetchedAt = o.optLong("fetchedAt"),
+                    periodKey = o.optString("periodKey"),
+                    items = items,
+                    rawBody = o.optString("rawBody"),
+                    balanceYuan = if (o.isNull("balanceYuan")) null else o.optDouble("balanceYuan"),
+                    aiHint = if (o.isNull("aiHint")) null else o.optString("aiHint"),
+                )
+            }
+        }
+        val records = mutableListOf<LedgerRecord>()
+        root.optJSONArray("records")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val carrier = runCatching { Carrier.valueOf(o.getString("carrier")) }.getOrNull() ?: continue
+                records += LedgerRecord(
+                    id = o.optLong("id"),
+                    carrier = carrier,
+                    timestamp = o.optLong("timestamp"),
+                    kind = runCatching { RecordKind.valueOf(o.getString("kind")) }.getOrDefault(RecordKind.MANUAL_USAGE),
+                    amount = o.optDouble("amount"),
+                    note = o.optString("note"),
+                )
+            }
+        }
+        val plans = mutableMapOf<Carrier, PlanConfig>()
+        root.optJSONArray("plans")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val carrier = runCatching { Carrier.valueOf(o.getString("carrier")) }.getOrNull() ?: continue
+                plans[carrier] = PlanConfig(carrier = carrier, resetDay = o.optInt("resetDay", 1).coerceIn(1, 28))
+            }
+        }
+        val aiConfig = root.optJSONObject("ai")?.let { ai ->
+            AiConfig(
+                enabled = ai.optBoolean("enabled", false),
+                baseUrl = ai.optString("baseUrl", "https://api.openai.com/v1"),
+                model = ai.optString("model"),
+                apiKey = ai.optString("apiKey"),
+                hintEnabled = ai.optBoolean("hintEnabled", true),
+                hintInstruction = ai.optString("hintInstruction"),
+            )
+        } ?: AiConfig()
+        return LedgerState(snapshots = snapshots, records = records, plans = plans, aiConfig = aiConfig)
+    }
+}

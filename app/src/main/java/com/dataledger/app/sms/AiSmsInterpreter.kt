@@ -1,0 +1,100 @@
+package com.dataledger.app.sms
+
+import com.dataledger.app.data.AiConfig
+import com.dataledger.app.data.Carrier
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * 调用用户配置的 OpenAI 兼容 chat/completions 接口解析短信。
+ * 任何网络/鉴权/格式错误都返回 null，由调用方回退到本地 SmsParser（不阻塞记账）。
+ */
+object AiSmsInterpreter {
+
+    private const val CONNECT_TIMEOUT_MS = 10_000
+    private const val READ_TIMEOUT_MS = 25_000
+    private const val MAX_RESPONSE_CHARS = 200_000
+
+    private const val DEFAULT_RULES = """你是手机流量账单解析器。输入是运营商（中国电信/中国移动/中国联通）查询回复短信。
+只输出一个 JSON 对象，不要 Markdown 代码块，不要任何解释。结构如下：
+{"phone_number":"11位手机号或null","balance_yuan":数字或null,"items":[{"package_name":"套餐/流量包名","resource":"资源名","unit":"MB或分钟","total":数字,"used":数字,"is_carryover":false,"is_voice":false}],"purchase":{"detected":false,"mb":0},"hint":""}
+规则：
+1. 每个「套餐/流量包 + 资源」是一条 item；中文短信「总量 X 已使用 Y」分别对应 total/used；GB 换算成 MB（1GB=1024MB）。
+2. 语音资源用 unit="分钟"、is_voice=true；流量用 unit="MB"、is_voice=false。
+3. 出现「上月结转」「结转」标记的条目 is_carryover=true。
+4. 套餐外购买/订购成功信息填入 purchase（detected、mb），没有则 detected=false、mb=0。
+5. 看不出的字段用 null 或空字符串，不要编造数字；无有效数据时 items 为空数组且 balance_yuan 为 null。"""
+
+    fun buildSystemPrompt(config: AiConfig): String {
+        val hintRule = if (config.hintEnabled) {
+            "hint 为一句不超过 60 字的中文配文提示：点出本月剩余、结转、即将耗尽或套餐外使用等值得注意的信息；不确定就写空字符串。"
+        } else {
+            "hint 必须为空字符串。"
+        }
+        val extra = config.hintInstruction.trim()
+        return buildString {
+            append(DEFAULT_RULES)
+            append('\n')
+            append(hintRule)
+            if (extra.isNotEmpty()) {
+                append("\n用户额外要求（只约束解析风格与配文，不得改变 JSON 结构）：")
+                append(extra)
+            }
+        }
+    }
+
+    private fun chatCompletionsUrl(baseUrl: String): String {
+        val base = baseUrl.trim().trimEnd('/')
+        return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
+    }
+
+    suspend fun interpret(
+        config: AiConfig,
+        carrier: Carrier,
+        sender: String,
+        body: String,
+    ): SmsParseResult? = withContext(Dispatchers.IO) {
+        if (!config.enabled || config.baseUrl.isBlank() || config.model.isBlank() || config.apiKey.isBlank()) {
+            return@withContext null
+        }
+        runCatching {
+            val payload = JSONObject().apply {
+                put("model", config.model)
+                put("temperature", 0)
+                put("messages", JSONArray().apply {
+                    put(JSONObject().put("role", "system").put("content", buildSystemPrompt(config)))
+                    put(
+                        JSONObject().put("role", "user")
+                            .put("content", "发送号码：$sender\n短信内容：\n$body")
+                    )
+                })
+            }
+            val conn = (URL(chatCompletionsUrl(config.baseUrl)).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Authorization", "Bearer ${config.apiKey}")
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty().take(MAX_RESPONSE_CHARS)
+                if (code !in 200..299) return@runCatching null
+                val content = JSONObject(text)
+                    .optJSONArray("choices")?.optJSONObject(0)
+                    ?.optJSONObject("message")?.optString("content").orEmpty()
+                if (content.isBlank()) return@runCatching null
+                AiResultParser.parse(content, carrier, body)
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull()
+    }
+}
