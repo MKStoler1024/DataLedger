@@ -135,7 +135,7 @@ private fun QueryScaffold(
                 ?: sims.firstOrNull()?.subId ?: -1
         }
     }
-    // 单卡/无卡时走系统默认卡（传 null）；只有检测到多张 SIM 才传具体 subId
+    // 单卡走默认卡，双卡传 subId
     val subId: Int? = selectedSubId.takeIf { it >= 0 && sims.size > 1 }
     val latest = snapshots
         .filter { it.carrier == selected && (subId == null || it.subId == null || it.subId == subId) }
@@ -182,7 +182,7 @@ private fun QueryScaffold(
                     Text("选择运营商", style = MaterialTheme.typography.titleMedium)
                     if (detectedCarrier != null) {
                         Text(
-                            text = "已根据 SIM 卡 / 号码自动识别：${detectedCarrier.displayName}",
+                            text = "已自动识别：${detectedCarrier.displayName}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )

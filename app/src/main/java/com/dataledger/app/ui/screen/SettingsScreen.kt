@@ -143,11 +143,6 @@ fun SettingsScreen(
                 Column {
                     HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
                     Text("账期设置", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = "每次查询得到的套餐余量按账期保存；到达归零日后自动进入新账期。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
             items(Carrier.entries, key = { it.name }, contentType = { "plan" }) { carrier ->
@@ -170,11 +165,6 @@ fun SettingsScreen(
                 ) {
                     HorizontalDivider(modifier = Modifier.padding(bottom = spacing.sm))
                     Text("说明", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = "短信解析顺序：AI（若启用）→ 失败回退本地规则。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
@@ -251,11 +241,6 @@ private fun ScheduleSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("启用定时查询", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "周期性向所选运营商发送查询指令",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Switch(
                 checked = config.enabled,
@@ -354,11 +339,6 @@ private fun ScheduleSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("查询完成后系统通知", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "回复解析完成后发系统通知（需要通知权限）",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Switch(
                 checked = config.notifyOnComplete,
@@ -538,11 +518,6 @@ private fun AiSettingsSection(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text("自动查询共享流量", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "移动短信出现共享流量查询提示时，自动发送 GXLL 二次查询",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
             Switch(checked = autoShareQuery, onCheckedChange = { autoShareQuery = it })
         }

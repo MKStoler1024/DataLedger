@@ -324,7 +324,7 @@ private fun DashboardContent(
                                 style = MaterialTheme.typography.titleMedium,
                             )
                             Text(
-                                text = "还没有该卡的查询数据，点击去查询",
+                                text = "暂无数据，点击去查询",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

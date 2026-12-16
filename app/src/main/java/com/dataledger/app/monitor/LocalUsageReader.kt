@@ -84,7 +84,7 @@ object LocalUsageReader {
                 }
                 .sortedByDescending { it.bytes }
 
-            // 双卡时按 SIM 的 ICCID 分别查询用量（部分机型可能不支持分卡查询，失败则忽略）
+            // 双卡按 ICCID 分卡查询，失败忽略
             val perSim = if (sims.size > 1) {
                 sims.mapNotNull { (subId, iccid) ->
                     val id = iccid?.takeIf { it.isNotBlank() } ?: return@mapNotNull null

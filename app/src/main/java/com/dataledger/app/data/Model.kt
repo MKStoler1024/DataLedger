@@ -128,10 +128,7 @@ data class ScheduleConfig(
     }
 }
 
-/**
- * AI 短信解析配置（OpenAI 兼容 chat/completions 接口）。
- * 默认关闭；开启后短信正文会发送到 baseUrl，Key 仅保存在本机数据文件。
- */
+/** AI 解析配置（OpenAI 兼容），默认关闭 */
 data class AiConfig(
     val enabled: Boolean = false,
     val baseUrl: String = "https://api-maas.teleai.com.cn/v1",

@@ -9,10 +9,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.dataledger.app.data.LedgerRepository
 
-/**
- * 定时短信查询 Worker：向配置的运营商发送查询指令。
- * 回复短信由 SmsReceiver 收下 → SmsProcessWorker 解析 → 入库 → 按开关发通知。
- */
+/** 定时发送查询指令 */
 class ScheduledQueryWorker(
     appContext: Context,
     params: WorkerParameters,

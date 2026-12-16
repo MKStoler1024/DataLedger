@@ -90,9 +90,7 @@ object SimCards {
         return "卡${sim.slotIndex + 1}"
     }
 
-    /**
-     * 旧快照（subId=null）归属推断：手机号匹配 → 唯一同运营商卡 → 默认短信 SIM → 同运营商首卡；都不行返回 null。
-     */
+    /** 旧快照归属推断：手机号 → 唯一同运营商卡 → 默认短信 SIM → 同运营商首卡 */
     fun matchSnapshot(context: Context, carrier: Carrier, phoneNumber: String?): Int? {
         val sims = active(context)
         if (sims.isEmpty()) return null
@@ -108,7 +106,7 @@ object SimCards {
         }
         val sameCarrier = sims.filter { it.carrier == carrier }
         if (sameCarrier.size == 1) return sameCarrier[0].subId
-        // 旧版发送走的是 SmsManager.getDefault() → 默认短信 SIM 就是来源
+        // 旧版发送走默认 SIM
         val defaultSms = runCatching { SubscriptionManager.getDefaultSmsSubscriptionId() }.getOrNull()
         if (defaultSms != null && sims.any { it.subId == defaultSms }) return defaultSms
         // 最后兜底：同运营商第一张卡，否则第一张卡

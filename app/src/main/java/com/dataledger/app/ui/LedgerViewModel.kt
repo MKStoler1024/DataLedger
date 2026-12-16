@@ -39,7 +39,7 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private val retry = MutableStateFlow(0)
 
     init {
-        // 应用启动/升级后幂等恢复定时任务（开机由 BootReceiver 再恢复一次）
+        // 启动恢复定时任务 + 旧快照归属迁移
         viewModelScope.launch(Dispatchers.IO) {
             val app = getApplication<Application>()
             QueryScheduler.apply(app, repo.state.value.scheduleConfig)
