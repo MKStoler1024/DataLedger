@@ -26,16 +26,24 @@ class SmsProcessWorker(
         for (sms in pending) {
             try {
                 val carrier = Carrier.fromSender(sms.sender) ?: continue
-                DiagLog.i("Worker", "处理短信 sender=${sms.sender} chars=${sms.body.length}")
+                DiagLog.i("Worker", "处理短信 sender=${sms.sender} chars=${sms.body.length} subId=${sms.subId}")
+                DiagLog.i("Worker", "正文: ${sms.body.take(500)}")
 
                 val ai = repo.state.value.aiConfig
+                if (ai.enabled) DiagLog.i("AI", "开始解析 model=${ai.model} url=${ai.baseUrl}")
                 val aiResult = if (ai.enabled) {
                     runCatching { AiSmsInterpreter.interpret(ai, carrier, sms.sender, sms.body) }
                         .getOrNull()
                 } else {
+                    DiagLog.i("AI", "未启用，使用本地规则")
                     null
                 }
-                val parsed = aiResult ?: SmsParser.parse(sms.sender, sms.body) ?: continue
+                if (ai.enabled && aiResult == null) DiagLog.w("Worker", "AI 无结果，回退本地规则")
+                val parsed = aiResult ?: SmsParser.parse(sms.sender, sms.body)
+                if (parsed == null) {
+                    DiagLog.w("Worker", "解析失败：本地规则不匹配，跳过")
+                    continue
+                }
                 DiagLog.i(
                     "Worker",
                     "解析完成 source=${if (aiResult != null) "AI" else "LOCAL"} items=${parsed.items.size} hint=${!parsed.aiHint.isNullOrBlank()}"

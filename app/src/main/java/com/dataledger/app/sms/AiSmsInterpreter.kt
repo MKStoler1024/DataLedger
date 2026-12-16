@@ -92,6 +92,7 @@ object AiSmsInterpreter {
         body: String,
     ): SmsParseResult? = withContext(Dispatchers.IO) {
         if (!config.enabled || config.baseUrl.isBlank() || config.model.isBlank() || config.apiKey.isBlank()) {
+            DiagLog.w("AI", "配置不完整或未启用，跳过")
             return@withContext null
         }
         val startedAt = System.currentTimeMillis()
