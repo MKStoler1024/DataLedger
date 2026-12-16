@@ -15,14 +15,30 @@ android {
         // 底线：Android 9（Pie，API 28）
         minSdk = 28
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.4.2"
+        versionCode = 7
+        versionName = "0.4.4"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    signingConfigs {
+        // 发布签名从环境变量读取（密钥不入库）：本机 tools/signing.properties → 环境变量；CI → GitHub Secrets
+        create("release") {
+            val ksPath = System.getenv("DATALEDGER_KEYSTORE").orEmpty()
+            if (ksPath.isNotBlank() && file(ksPath).exists()) {
+                storeFile = file(ksPath)
+                storePassword = System.getenv("DATALEDGER_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("DATALEDGER_KEY_ALIAS")
+                keyPassword = System.getenv("DATALEDGER_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (System.getenv("DATALEDGER_KEYSTORE").orEmpty().isNotBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

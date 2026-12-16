@@ -46,15 +46,26 @@ jobs:
           restore-keys: |
             gradle-${{ runner.os }}-
 
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/dataledger-release.jks"
+          echo "DATALEDGER_KEYSTORE=$RUNNER_TEMP/dataledger-release.jks" >> "$GITHUB_ENV"
+
       - name: Unit tests
         run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest --stacktrace --no-daemon
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+      - name: Build release APK
+        env:
+          DATALEDGER_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          DATALEDGER_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DATALEDGER_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --stacktrace --no-daemon
 
-      - name: Upload debug APK
+      - name: Upload release APK
         uses: actions/upload-artifact@v7
         with:
-          name: app-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: app-release-apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
