@@ -84,6 +84,20 @@ class SmsParserTest {
     }
 
     @Test
+    fun mobileRemainingOnlyMultipleSegments() {
+        val body = "【流量查询】尊敬的客户，您好！截至12月16日21时57分，您（188****9154）本月国内通用流量剩余0GB。" +
+            "其它流量剩余情况：国内定向流量剩余125.21GB。回复“GXLL”查询共享流量详情。"
+        val r = SmsParser.parse("10086", body)
+        assertNotNull(r)
+        val items = r!!.items
+        assertEquals(2, items.size)
+        assertEquals("国内通用流量", items[0].resource)
+        assertEquals(0.0, items[0].remaining, 0.01)
+        assertEquals("国内定向流量", items[1].resource)
+        assertEquals(125.21 * 1024, items[1].total, 0.01)
+    }
+
+    @Test
     fun genericFallbackForOtherCarriers() {
         val body = "尊敬的客户，您本月已使用流量2.5GB，剩余流量7.5GB。"
         val r = SmsParser.parse("10086", body)

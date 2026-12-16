@@ -130,27 +130,51 @@ object SmsParser {
     private fun isCarryoverMarker(marker: String?): Boolean =
         marker != null && marker.contains("结转")
 
-    /** 移动/联通：关键词兜底，折叠成一条「套餐合计（估算）」 */
+    /** 移动/联通：优先「已使用+剩余」合并；否则匹配多段「XX流量剩余N单位」 */
     private fun parseGeneric(text: String): List<QuotaItem> {
         val used = amountNear(text, listOf("已使用", "已用", "使用量"))
         val remaining = amountNear(text, listOf("剩余", "可用", "结余"))
-        if (used == null && remaining == null) return emptyList()
-        val usedMB = used ?: 0.0
-        val remainingMB = remaining ?: 0.0
-        val total = usedMB + remainingMB
-        if (total <= 0) return emptyList()
-        return listOf(
-            QuotaItem(
+        if (used != null || remaining != null) {
+            val usedMB = used ?: 0.0
+            val remainingMB = remaining ?: 0.0
+            val total = usedMB + remainingMB
+            if (total > 0) {
+                return listOf(
+                    QuotaItem(
+                        packageName = "",
+                        resource = "套餐合计（查询）",
+                        unit = "MB",
+                        total = total,
+                        used = usedMB,
+                        isCarryover = false,
+                        isVoice = false,
+                    )
+                )
+            }
+        }
+        // 中国移动 CXLL 等：只有剩余量，可能有多段（通用/定向）
+        val items = mutableListOf<QuotaItem>()
+        remainingRegex.findAll(text).forEach { m ->
+            val label = m.groupValues[1].trim()
+                .removePrefix("本月").removePrefix("您本月").removePrefix("您").trim()
+                .ifEmpty { "流量" }
+            val mb = toMB(m.groupValues[2].toDouble(), m.groupValues[3].uppercase())
+            items += QuotaItem(
                 packageName = "",
-                resource = "套餐合计（查询）",
+                resource = label,
                 unit = "MB",
-                total = total,
-                used = usedMB,
+                total = mb,
+                used = 0.0,
                 isCarryover = false,
                 isVoice = false,
             )
-        )
+        }
+        return items
     }
+
+    private val remainingRegex = Regex(
+        """([\u4e00-\u9fa5]{1,12}?)剩余量?[:：]?\s*([\d.]+)\s*(GB|MB|G|M|KB|K)"""
+    )
 
     private val amountRegex = Regex("""(\d+(?:\.\d+)?)\s*(GB|G|MB|M|KB|K)""")
 

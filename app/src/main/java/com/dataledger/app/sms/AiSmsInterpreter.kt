@@ -28,7 +28,8 @@ object AiSmsInterpreter {
 2. 语音资源用 unit="分钟"、is_voice=true；流量用 unit="MB"、is_voice=false。
 3. 出现「上月结转」「结转」标记的条目 is_carryover=true。
 4. 套餐外购买/订购成功信息填入 purchase（detected、mb），没有则 detected=false、mb=0。
-5. 看不出的字段用 null 或空字符串，不要编造数字；无有效数据时 items 为空数组且 balance_yuan 为 null。"""
+5. 看不出的字段用 null 或空字符串，不要编造数字；无有效数据时 items 为空数组且 balance_yuan 为 null。
+6. 只有「剩余 X」没有总量/已用：total=X、used=0；只有已用与剩余：total=已用+剩余。unit 只用 MB 或 分钟（无已用数据 used 填 0）。"""
 
     fun buildSystemPrompt(config: AiConfig): String {
         val hintRule = if (config.hintEnabled) {
@@ -134,6 +135,7 @@ object AiSmsInterpreter {
                 }
                 val parsed = AiResultParser.parse(content, carrier, body)
                 DiagLog.i("AI", "返回 ${content.length} 字符，用时 ${System.currentTimeMillis() - startedAt}ms，校验=${if (parsed != null) "通过" else "失败"}")
+                if (parsed == null) DiagLog.w("AI", "原文: ${content.take(800)}")
                 parsed
             } finally {
                 conn.disconnect()
