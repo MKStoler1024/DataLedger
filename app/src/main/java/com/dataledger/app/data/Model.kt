@@ -117,16 +117,13 @@ data class UiConfig(
 /** 定时查询配置：周期发送查询短信；完成时可按开关发系统通知 */
 data class ScheduleConfig(
     val enabled: Boolean = false,
-    val intervalHours: Int = 6,
+    /** 每天查询时间点，格式 "HH:mm"，可多个 */
+    val times: List<String> = emptyList(),
     val carrier: Carrier = Carrier.TELECOM,
     val notifyOnComplete: Boolean = true,
     /** 定时查询使用的 SIM；null = 系统默认卡 */
     val subId: Int? = null,
-) {
-    companion object {
-        val INTERVAL_OPTIONS = listOf(1, 3, 6, 12, 24)
-    }
-}
+)
 
 /** AI 解析配置（OpenAI 兼容），默认关闭 */
 data class AiConfig(

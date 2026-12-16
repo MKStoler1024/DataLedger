@@ -1,29 +1,43 @@
 package com.dataledger.app.sms
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.ExistingPeriodicWorkPolicy
+import android.content.Intent
+import android.os.Build
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.dataledger.app.data.ScheduleConfig
-import java.util.concurrent.TimeUnit
+import java.util.Calendar
 
-/** 管理 PeriodiWork 定时查询任务；开机由 BootReceiver 再调用一次幂等应用配置 */
+/** 定时查询调度：每天多个时间点，AlarmManager 精确闹钟（不可用时降级为普通闹钟） */
 object QueryScheduler {
-    private const val PERIODIC_WORK_NAME = "periodic_sms_query"
+    private const val REQ_ALARM = 1001
 
-    fun apply(context: Context, config: ScheduleConfig) {
-        val wm = WorkManager.getInstance(context.applicationContext)
-        if (!config.enabled) {
-            wm.cancelUniqueWork(PERIODIC_WORK_NAME)
-            return
+    private fun alarmIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context.applicationContext,
+            REQ_ALARM,
+            Intent(context.applicationContext, AlarmReceiver::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+    fun apply(context: Context, config: ScheduleConfig, now: Long = System.currentTimeMillis()) {
+        val app = context.applicationContext
+        val am = app.getSystemService(AlarmManager::class.java) ?: return
+        val pending = alarmIntent(app)
+        am.cancel(pending)
+        if (!config.enabled || config.times.isEmpty()) return
+
+        val next = nextTrigger(config.times, now) ?: return
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        try {
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+            else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, pending)
         }
-        val request = PeriodicWorkRequestBuilder<ScheduledQueryWorker>(
-            config.intervalHours.toLong(),
-            TimeUnit.HOURS,
-        ).build()
-        wm.enqueueUniquePeriodicWork(PERIODIC_WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     /** 「立即测试」：完整走一遍 定时 Worker 发查询 → 短信回复 → AI 解析 → 通知 */
@@ -32,5 +46,25 @@ object QueryScheduler {
             .setInputData(workDataOf(ScheduledQueryWorker.KEY_FORCE to true))
             .build()
         WorkManager.getInstance(context.applicationContext).enqueue(request)
+    }
+
+    fun nextTrigger(times: List<String>, now: Long): Long? {
+        var best: Long? = null
+        for (t in times) {
+            val parts = t.split(':')
+            val h = parts.getOrNull(0)?.toIntOrNull() ?: continue
+            val m = parts.getOrNull(1)?.toIntOrNull() ?: continue
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = now
+                set(Calendar.HOUR_OF_DAY, h.coerceIn(0, 23))
+                set(Calendar.MINUTE, m.coerceIn(0, 59))
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= now) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            val ts = cal.timeInMillis
+            if (best == null || ts < best) best = ts
+        }
+        return best
     }
 }

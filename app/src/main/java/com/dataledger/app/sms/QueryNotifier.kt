@@ -12,23 +12,52 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import com.dataledger.app.MainActivity
 import com.dataledger.app.R
+import com.dataledger.app.data.Carrier
 import com.dataledger.app.data.UsageSnapshot
 import com.dataledger.app.ui.util.formatMB
 
 /** 查询完成后发系统通知（受设置里的「查询完成后系统通知」开关控制） */
 object QueryNotifier {
     private const val CHANNEL_ID = "query_complete"
+    private const val CHANNEL_LIVE = "query_live"
     private const val NOTIFICATION_ID = 1001
+    private const val NOTIFICATION_LIVE = 1002
 
-    fun notifyQueryComplete(context: Context, snapshot: UsageSnapshot) {
-        val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!nm.areNotificationsEnabled()) return
+    private fun notificationsAllowed(context: Context, nm: android.app.NotificationManager): Boolean {
+        if (!nm.areNotificationsEnabled()) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        ) return false
+        return true
+    }
+
+    /** 查询进行中：常驻通知（ColorOS 流体云会展示实时活动） */
+    fun notifyQuerying(context: Context, carrier: Carrier) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        if (!notificationsAllowed(context, nm)) return
+        nm.createNotificationChannel(
+            NotificationChannel(CHANNEL_LIVE, "查询进行中", NotificationManager.IMPORTANCE_LOW)
+        )
+        val notification = Notification.Builder(context, CHANNEL_LIVE)
+            .setSmallIcon(R.drawable.ic_stat_query)
+            .setContentTitle("正在查询${carrier.displayName}")
+            .setContentText("等待运营商回复…")
+            .setOngoing(true)
+            .setProgress(0, 0, true)
+            .build()
+        nm.notify(NOTIFICATION_LIVE, notification)
+    }
+
+    fun cancelQuerying(context: Context) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        nm.cancel(NOTIFICATION_LIVE)
+    }
+
+    fun notifyQueryComplete(context: Context, snapshot: UsageSnapshot) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        cancelQuerying(context)
+        if (!notificationsAllowed(context, nm)) return
 
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "查询完成提醒", NotificationManager.IMPORTANCE_DEFAULT)

@@ -37,5 +37,6 @@ object SmsQuery {
         )
         sms.sendTextMessage(carrier.smsNumber, null, command, sentIntent, null)
         DiagLog.i("Send", "${carrier.displayName} → ${carrier.smsNumber} $command (subId=$subId)")
+        runCatching { QueryNotifier.notifyQuerying(context, carrier) }
     }
 }

@@ -10,6 +10,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 开机后恢复定时查询 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 精确定时与后台保活 -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 双卡识别 / 运营商自动判断 -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- 本机流量监控（特殊权限，需在「使用情况访问」里手动开启） -->
@@ -61,5 +65,10 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+
+        <!-- 定时闹钟到点 -->
+        <receiver
+            android:name=".sms.AlarmReceiver"
+            android:exported="false" />
     </application>
 </manifest>

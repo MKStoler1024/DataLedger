@@ -1,9 +1,14 @@
 package com.dataledger.app.ui.screen
 
 import android.Manifest
+import android.app.AlarmManager
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +28,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,8 +47,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -97,76 +107,57 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = spacing.lg, vertical = spacing.sm),
             verticalArrangement = Arrangement.spacedBy(spacing.md),
         ) {
-            item(key = "appearance-title", contentType = "title") {
-                Text(
-                    text = "外观",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(top = spacing.sm),
-                )
-            }
-            item(key = "appearance-section", contentType = "appearance") {
-                AppearanceSection(config = uiConfig, onUpdate = onUpdateUiConfig)
-            }
-            item(key = "schedule-title", contentType = "title") {
-                Column(modifier = Modifier.padding(top = spacing.lg)) {
-                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
-                    Text("定时查询", style = MaterialTheme.typography.titleLarge)
+            item(key = "appearance", contentType = "section") {
+                SettingsCard("外观") {
+                    AppearanceSection(config = uiConfig, onUpdate = onUpdateUiConfig)
                 }
             }
-            item(key = "schedule-section", contentType = "schedule") {
-                ScheduleSection(
-                    config = scheduleConfig,
-                    onUpdate = onUpdateScheduleConfig,
-                    onTest = onTestScheduledQuery,
-                )
-            }
-            item(key = "ai-title", contentType = "title") {
-                Column(
-                    modifier = Modifier.padding(top = spacing.lg),
-                ) {
-                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
-                    Text(
-                        text = "AI 短信解析（可选）",
-                        style = MaterialTheme.typography.titleLarge,
+            item(key = "schedule", contentType = "section") {
+                SettingsCard("定时查询") {
+                    ScheduleSection(
+                        config = scheduleConfig,
+                        onUpdate = onUpdateScheduleConfig,
+                        onTest = onTestScheduledQuery,
                     )
                 }
             }
-            item(key = "ai-section", contentType = "ai") {
-                AiSettingsSection(
-                    config = aiConfig,
-                    models = aiModels,
-                    onFetchModels = onFetchModels,
-                    onSave = onUpdateAiConfig,
-                )
-            }
-            item(key = "plan-title", contentType = "title") {
-                Column {
-                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
-                    Text("账期设置", style = MaterialTheme.typography.titleLarge)
+            item(key = "ai", contentType = "section") {
+                SettingsCard("AI 短信解析") {
+                    AiSettingsSection(
+                        config = aiConfig,
+                        models = aiModels,
+                        onFetchModels = onFetchModels,
+                        onSave = onUpdateAiConfig,
+                    )
                 }
             }
-            items(Carrier.entries, key = { it.name }, contentType = { "plan" }) { carrier ->
-                val plan = plans[carrier] ?: PlanConfig(carrier)
-                PlanRow(plan = plan, onUpdate = onUpdatePlan)
-            }
-            item(key = "log-title", contentType = "title") {
-                Column(modifier = Modifier.padding(top = spacing.lg)) {
-                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.md))
-                    Text("日志", style = MaterialTheme.typography.titleLarge)
+            item(key = "plan", contentType = "section") {
+                SettingsCard("账期设置") {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing.md)) {
+                        Carrier.entries.forEach { carrier ->
+                            val plan = plans[carrier] ?: PlanConfig(carrier)
+                            PlanRow(plan = plan, onUpdate = onUpdatePlan)
+                        }
+                    }
                 }
             }
-            item(key = "log-section", contentType = "log") {
-                LogSection()
+            item(key = "log", contentType = "section") {
+                SettingsCard("日志") { LogSection() }
             }
-            item(key = "about", contentType = "about") {
-                Column(
-                    modifier = Modifier.padding(top = spacing.sm, bottom = spacing.xl),
-                    verticalArrangement = Arrangement.spacedBy(spacing.xs),
-                ) {
-                    HorizontalDivider(modifier = Modifier.padding(bottom = spacing.sm))
-                    Text("说明", style = MaterialTheme.typography.titleMedium)
-                }
-            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(title: String, content: @Composable () -> Unit) {
+    val spacing = LocalSpacing.current
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.md),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
         }
     }
 }
@@ -245,15 +236,26 @@ private fun ScheduleSection(
             Switch(
                 checked = config.enabled,
                 onCheckedChange = { checked ->
-                    onUpdate(config.copy(enabled = checked))
+                    val times = if (checked && config.times.isEmpty()) listOf("08:00") else config.times
+                    onUpdate(config.copy(enabled = checked, times = times))
                     if (checked) {
                         if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) !=
                             PackageManager.PERMISSION_GRANTED
                         ) {
                             phonePermissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
                         }
-                        if (config.notifyOnComplete && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val am = context.getSystemService(AlarmManager::class.java)
+                            if (am?.canScheduleExactAlarms() != true) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -312,25 +314,89 @@ private fun ScheduleSection(
             }
         }
 
-        Text("查询间隔", style = MaterialTheme.typography.titleMedium)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
-            items(ScheduleConfig.INTERVAL_OPTIONS, key = { it }) { hours ->
-                val selected = config.intervalHours == hours
-                FilterChip(
-                    selected = selected,
-                    onClick = { onUpdate(config.copy(intervalHours = hours)) },
-                    label = { Text("${hours} 小时") },
-                    leadingIcon = if (selected) {
-                        {
-                            Icon(
-                                Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
+        var showAddTime by remember { mutableStateOf(false) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("查询时间", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = { showAddTime = true }) { Text("添加时间") }
+        }
+        if (config.times.isEmpty()) {
+            Text(
+                text = "未设置时间",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                items(config.times, key = { it }) { t ->
+                    AssistChip(
+                        onClick = { onUpdate(config.copy(times = config.times - t)) },
+                        label = { Text(t) },
+                        trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "删除 $t") },
+                    )
+                }
+            }
+        }
+
+        val am = context.getSystemService(AlarmManager::class.java)
+        val exactOk = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am?.canScheduleExactAlarms() == true
+        if (!exactOk) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "精确闹钟未授权，定时可能延迟",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
                             )
                         }
-                    } else null,
-                )
+                    }
+                ) { Text("开启") }
             }
+        }
+        val pm = context.getSystemService(PowerManager::class.java)
+        val batteryOk = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
+        if (!batteryOk) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "未忽略电池优化，后台定时可能被拦截",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
+                            )
+                        }
+                    }
+                ) { Text("去设置") }
+            }
+        }
+
+        if (showAddTime) {
+            AddTimeDialog(
+                onDismiss = { showAddTime = false },
+                onPicked = { t ->
+                    if (t !in config.times) onUpdate(config.copy(times = (config.times + t).sorted()))
+                    showAddTime = false
+                },
+            )
         }
 
         Row(
@@ -548,6 +614,26 @@ private fun AiSettingsSection(
             Text("保存 AI 设置")
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddTimeDialog(
+    onDismiss: () -> Unit,
+    onPicked: (String) -> Unit,
+) {
+    val state = rememberTimePickerState(initialHour = 8, initialMinute = 0, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("添加查询时间") },
+        text = { TimeInput(state = state) },
+        confirmButton = {
+            TextButton(
+                onClick = { onPicked(String.format("%02d:%02d", state.hour, state.minute)) }
+            ) { Text("确定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    )
 }
 
 @Composable

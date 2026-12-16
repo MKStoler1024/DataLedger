@@ -14,6 +14,6 @@ class BootReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         val config = LedgerRepository.get(appContext).state.value.scheduleConfig
         QueryScheduler.apply(appContext, config)
-        DiagLog.i("Boot", "开机自启动 定时查询 enabled=${config.enabled} interval=${config.intervalHours}h")
+        DiagLog.i("Boot", "开机自启动 定时查询 enabled=${config.enabled} times=${config.times}")
     }
 }

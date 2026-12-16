@@ -93,7 +93,7 @@ class LedgerStore(context: Context) {
         })
         root.put("schedule", JSONObject().apply {
             put("enabled", state.scheduleConfig.enabled)
-            put("intervalHours", state.scheduleConfig.intervalHours)
+            put("times", JSONArray(state.scheduleConfig.times))
             put("carrier", state.scheduleConfig.carrier.name)
             put("notifyOnComplete", state.scheduleConfig.notifyOnComplete)
             put("subId", state.scheduleConfig.subId?.let { it } ?: JSONObject.NULL)
@@ -180,7 +180,9 @@ class LedgerStore(context: Context) {
         val scheduleConfig = root.optJSONObject("schedule")?.let { s ->
             ScheduleConfig(
                 enabled = s.optBoolean("enabled", false),
-                intervalHours = s.optInt("intervalHours", 6).coerceIn(1, 24),
+                times = s.optJSONArray("times")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i -> arr.optString(i).takeIf { it.isNotBlank() } }
+                } ?: emptyList(),
                 carrier = runCatching { Carrier.valueOf(s.optString("carrier", "TELECOM")) }.getOrDefault(Carrier.TELECOM),
                 notifyOnComplete = s.optBoolean("notifyOnComplete", true),
                 subId = if (s.isNull("subId")) null else s.optInt("subId"),
