@@ -1,6 +1,7 @@
 package com.dataledger.app.ui.screen
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -28,13 +31,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,15 +47,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.core.content.ContextCompat
 import com.dataledger.app.data.AiConfig
 import com.dataledger.app.data.Carrier
 import com.dataledger.app.data.PlanConfig
 import com.dataledger.app.data.ScheduleConfig
 import com.dataledger.app.data.ThemeMode
 import com.dataledger.app.data.UiConfig
+import com.dataledger.app.sms.SimCard
+import com.dataledger.app.sms.SimCards
 import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
-import kotlin.math.roundToInt
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 
 // TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api
 @OptIn(ExperimentalMaterial3Api::class)
@@ -210,6 +219,18 @@ private fun ScheduleSection(
     val notifyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* 授权结果由系统通知权限状态决定；开关本身已保存 */ }
+    var sims by remember { mutableStateOf(SimCards.active(context)) }
+    val phonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { sims = SimCards.active(context) }
+
+    // 双卡且尚未选卡时：默认选与运营商匹配的那张卡
+    LaunchedEffect(sims) {
+        if (sims.size > 1 && config.subId == null) {
+            val match = sims.firstOrNull { it.carrier == config.carrier } ?: sims.firstOrNull()
+            if (match != null) onUpdate(config.copy(subId = match.subId))
+        }
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing.sm)) {
         Row(
@@ -224,7 +245,22 @@ private fun ScheduleSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = config.enabled, onCheckedChange = { onUpdate(config.copy(enabled = it)) })
+            Switch(
+                checked = config.enabled,
+                onCheckedChange = { checked ->
+                    onUpdate(config.copy(enabled = checked))
+                    if (checked) {
+                        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            phonePermissionLauncher.launch(Manifest.permission.READ_PHONE_STATE)
+                        }
+                        if (config.notifyOnComplete && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notifyPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    }
+                },
+            )
         }
 
         Text("查询运营商", style = MaterialTheme.typography.titleMedium)
@@ -245,6 +281,37 @@ private fun ScheduleSection(
                         }
                     } else null,
                 )
+            }
+        }
+
+        // 只有多卡（双卡）时才显示选卡行；单卡/无卡使用系统默认卡
+        if (sims.size > 1) {
+            Text("发送 SIM 卡", style = MaterialTheme.typography.titleMedium)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                items(sims, key = { it.subId }) { sim ->
+                    val selected = config.subId == sim.subId
+                    FilterChip(
+                        selected = selected,
+                        onClick = {
+                            onUpdate(
+                                config.copy(
+                                    subId = sim.subId,
+                                    carrier = sim.carrier ?: config.carrier,
+                                )
+                            )
+                        },
+                        label = { Text(sim.displayName) },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                )
+                            }
+                        } else null,
+                    )
+                }
             }
         }
 
@@ -301,22 +368,72 @@ private fun ScheduleSection(
 @Composable
 private fun PlanRow(plan: PlanConfig, onUpdate: (PlanConfig) -> Unit) {
     val spacing = LocalSpacing.current
-    var sliderValue by remember(plan.resetDay) { mutableFloatStateOf(plan.resetDay.toFloat()) }
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
-        Text(
-            text = "${plan.carrier.displayName} · 每月 ${plan.resetDay} 日归零",
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Slider(
-            value = sliderValue,
-            onValueChange = { sliderValue = it },
-            onValueChangeFinished = {
-                val day = sliderValue.roundToInt().coerceIn(1, 28)
-                if (day != plan.resetDay) onUpdate(plan.copy(resetDay = day))
-            },
-            valueRange = 1f..28f,
+    var showPicker by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+        Row(
             modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "${plan.carrier.displayName} · 结算日",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text = "每月 ${plan.resetDay} 日归零（账期起始日）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            OutlinedButton(onClick = { showPicker = true }) {
+                Text("选择日期")
+            }
+        }
+    }
+    if (showPicker) {
+        ResetDayPickerDialog(
+            current = plan.resetDay,
+            onDismiss = { showPicker = false },
+            onPicked = { day ->
+                if (day != plan.resetDay) onUpdate(plan.copy(resetDay = day))
+                showPicker = false
+            },
         )
+    }
+}
+
+/** 用 M3 官方 DatePickerDialog 选择结算日；取所选日期的「日」并限制在 1–28（保证每月都存在） */
+@OptIn(ExperimentalMaterial3Api::class) // DatePickerDialog / rememberDatePickerState 为 ExperimentalMaterial3Api
+@Composable
+private fun ResetDayPickerDialog(
+    current: Int,
+    onDismiss: () -> Unit,
+    onPicked: (Int) -> Unit,
+) {
+    val initial = remember(current) {
+        // Material3 DatePicker 的 selectedDateMillis 以 UTC 零点表示日期
+        LocalDate.now().withDayOfMonth(current.coerceIn(1, 28))
+            .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
+    val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val millis = state.selectedDateMillis
+                    val day = if (millis != null) {
+                        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().dayOfMonth
+                    } else {
+                        current
+                    }
+                    onPicked(day.coerceIn(1, 28))
+                }
+            ) { Text("确定") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+    ) {
+        DatePicker(state = state)
     }
 }
 

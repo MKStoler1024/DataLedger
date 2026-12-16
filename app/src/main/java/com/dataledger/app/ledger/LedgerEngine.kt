@@ -3,8 +3,11 @@ package com.dataledger.app.ledger
 import com.dataledger.app.data.Carrier
 import com.dataledger.app.data.LedgerRecord
 import com.dataledger.app.data.LedgerState
+import com.dataledger.app.data.QuotaItem
 import com.dataledger.app.data.RecordKind
+import com.dataledger.app.data.UsageCategory
 import com.dataledger.app.data.UsageSnapshot
+import com.dataledger.app.data.category
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -30,6 +33,8 @@ data class CarrierDashboard(
     val periodKey: String,
     /** 快照属于上一个账期：展示时标注「上期数据」，提示重新查询 */
     val isStale: Boolean,
+    /** 来源 SIM 的 subscriptionId（双卡时同一运营商会出现多张卡） */
+    val simSubId: Int? = null,
 )
 
 /**
@@ -75,8 +80,13 @@ class LedgerEngine {
 
     fun summarize(snapshot: UsageSnapshot?, purchaseMB: Double): QuotaSummary {
         if (snapshot == null) return QuotaSummary(purchaseMB = purchaseMB)
-        val data = snapshot.items.filter { !it.isVoice }
-        val voice = snapshot.items.filter { it.isVoice }
+        return summarizeItems(snapshot.items, purchaseMB)
+    }
+
+    /** 对任意条目集合做汇总（首页分类筛选用） */
+    fun summarizeItems(items: List<QuotaItem>, purchaseMB: Double = 0.0): QuotaSummary {
+        val data = items.filter { !it.isVoice && it.category() == UsageCategory.DATA }
+        val voice = items.filter { it.category() == UsageCategory.VOICE }
         return QuotaSummary(
             totalMB = data.sumOf { it.total },
             usedMB = data.sumOf { it.used },
@@ -86,23 +96,42 @@ class LedgerEngine {
             voiceTotalMinutes = voice.sumOf { it.total },
             voiceUsedMinutes = voice.sumOf { it.used },
             purchaseMB = purchaseMB,
-            itemCount = snapshot.items.size,
+            itemCount = items.size,
         )
     }
 
-    /** 所有运营商仪表盘数据；快照取该运营商最近一次查询 */
+    /**
+     * 所有运营商仪表盘数据；按 (运营商, subscriptionId) 分组，双卡同一运营商不会互相覆盖。
+     * 无快照的运营商仍返回一条 snapshot=null 的占位（调用方自行过滤）。
+     */
     fun dashboard(state: LedgerState, now: Long): List<CarrierDashboard> =
-        Carrier.entries.map { carrier ->
+        Carrier.entries.flatMap { carrier ->
             val plan = state.plan(carrier)
             val periodKey = currentPeriod(now, plan.resetDay)
-            val snapshot = state.snapshots.filter { it.carrier == carrier }.maxByOrNull { it.fetchedAt }
             val purchase = purchaseMBInPeriod(state.records, carrier, periodKey, plan.resetDay)
-            CarrierDashboard(
-                carrier = carrier,
-                snapshot = snapshot,
-                summary = summarize(snapshot, purchase),
-                periodKey = periodKey,
-                isStale = snapshot != null && snapshot.periodKey != periodKey,
-            )
+            val groups = state.snapshots.filter { it.carrier == carrier }.groupBy { it.subId }
+            if (groups.isEmpty()) {
+                listOf(
+                    CarrierDashboard(
+                        carrier = carrier,
+                        snapshot = null,
+                        summary = QuotaSummary(purchaseMB = purchase),
+                        periodKey = periodKey,
+                        isStale = false,
+                    )
+                )
+            } else {
+                groups.map { (subId, list) ->
+                    val snapshot = list.maxByOrNull { it.fetchedAt }
+                    CarrierDashboard(
+                        carrier = carrier,
+                        snapshot = snapshot,
+                        summary = summarize(snapshot, purchase),
+                        periodKey = periodKey,
+                        isStale = snapshot != null && snapshot.periodKey != periodKey,
+                        simSubId = subId,
+                    )
+                }
+            }
         }
 }

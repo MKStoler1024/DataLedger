@@ -6,11 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.DataUsage
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -33,6 +33,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.dataledger.app.data.RecordKind
 import com.dataledger.app.ui.screen.DashboardScreen
 import com.dataledger.app.ui.screen.LedgerScreen
 import com.dataledger.app.ui.screen.QueryScreen
@@ -46,7 +47,7 @@ private enum class Dest(
 ) {
     Dashboard("dashboard", "账本", Icons.Filled.AccountBalance, Icons.Outlined.AccountBalance),
     Query("query", "查询", Icons.Filled.Search, Icons.Outlined.Search),
-    Ledger("ledger", "流水", Icons.Filled.History, Icons.Outlined.History),
+    Monitor("monitor", "监控", Icons.Filled.DataUsage, Icons.Outlined.DataUsage),
     Settings("settings", "设置", Icons.Filled.Settings, Icons.Outlined.Settings),
 }
 
@@ -77,10 +78,7 @@ fun LedgerApp(vm: LedgerViewModel) {
                     val selected = currentRoute == dest.route
                     NavigationBarItem(
                         selected = selected,
-                        onClick = {
-                            // 重复点击当前项时不做入栈（导航库 launchSingleTop 处理）
-                            navigateTo(dest)
-                        },
+                        onClick = { navigateTo(dest) },
                         icon = {
                             Icon(
                                 imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
@@ -113,15 +111,20 @@ fun LedgerApp(vm: LedgerViewModel) {
             composable(Dest.Query.route) {
                 val ledger by vm.ledgerState.collectAsStateWithLifecycle()
                 QueryScreen(
-                    onSend = { carrier, command -> vm.sendSms(context, carrier, command) },
+                    onSend = { carrier, command, subId -> vm.sendSms(context, carrier, command, subId) },
                     snapshots = ledger.snapshots,
                 )
             }
-            composable(Dest.Ledger.route) {
+            composable(Dest.Monitor.route) {
                 val records by vm.records.collectAsStateWithLifecycle()
+                val localUsage by vm.localUsage.collectAsStateWithLifecycle()
                 LedgerScreen(
                     records = records,
-                    onAdd = vm::addRecord,
+                    localUsage = localUsage,
+                    onRefreshLocalUsage = vm::refreshLocalUsage,
+                    onAddPurchase = { carrier, amount, note ->
+                        vm.addRecord(carrier, RecordKind.PURCHASE, amount, note)
+                    },
                     onDelete = vm::deleteRecord,
                     onUndoDelete = vm::undoDelete,
                 )

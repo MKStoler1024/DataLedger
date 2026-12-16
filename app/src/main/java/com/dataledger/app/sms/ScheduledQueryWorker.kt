@@ -34,8 +34,8 @@ class ScheduledQueryWorker(
             return Result.failure()
         }
         return runCatching {
-            SmsQuery.sendQuery(context, config.carrier, config.carrier.dataQuery)
-            Log.i(TAG, "定时查询已发送: ${config.carrier.displayName} ${config.carrier.dataQuery}")
+            SmsQuery.sendQuery(context, config.carrier, config.carrier.dataQuery, config.subId)
+            Log.i(TAG, "定时查询已发送: ${config.carrier.displayName} ${config.carrier.dataQuery} (subId=${config.subId})")
             Result.success()
         }.getOrElse { e ->
             Log.w(TAG, "定时查询发送失败: ${e.javaClass.simpleName}: ${e.message}")

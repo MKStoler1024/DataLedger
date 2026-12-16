@@ -47,6 +47,8 @@ import androidx.core.content.ContextCompat
 import com.dataledger.app.data.Carrier
 import com.dataledger.app.data.UsageSnapshot
 import com.dataledger.app.ledger.LedgerEngine
+import com.dataledger.app.sms.SimCard
+import com.dataledger.app.sms.SimCards
 import com.dataledger.app.ui.components.QuotaItemRow
 import com.dataledger.app.ui.preview.previewCarriers
 import com.dataledger.app.ui.theme.DataLedgerTheme
@@ -55,36 +57,55 @@ import com.dataledger.app.ui.util.formatMB
 import com.dataledger.app.ui.util.formatMinutes
 import com.dataledger.app.ui.util.formatTimestamp
 
-/** 权限处理壳：未授权时请求 SEND_SMS + RECEIVE_SMS，授权后发送 */
+/**
+ * 权限与 SIM 检测壳：
+ * - 根据 SIM 卡信息（运营商名/MCC-MNC）或本机号段自动判断运营商；
+ * - 双卡时可选发送 SIM（默认选与运营商匹配的那张）；
+ * - 未授权时请求短信 + 通话状态（读取 SIM）权限。
+ */
 @Composable
 fun QueryScreen(
-    onSend: (Carrier, String) -> Unit,
+    onSend: (Carrier, String, Int?) -> Unit,
     snapshots: List<UsageSnapshot>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var pending by remember { mutableStateOf<Pair<Carrier, String>?>(null) }
+    var sims by remember { mutableStateOf(SimCards.active(context)) }
+    var pending by remember { mutableStateOf<Triple<Carrier, String, Int?>?>(null) }
+
+    val detectedCarrier = remember(sims) {
+        sims.mapNotNull { it.carrier }.firstOrNull()
+            ?: SimCards.fromPhoneNumber(SimCards.lineNumber(context))
+    }
+
     val launcher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         val sendGranted = grants[Manifest.permission.SEND_SMS] == true
+        sims = SimCards.active(context)
         val toSend = pending
         pending = null
-        if (sendGranted && toSend != null) onSend(toSend.first, toSend.second)
+        if (sendGranted && toSend != null) onSend(toSend.first, toSend.second, toSend.third)
     }
 
     QueryScaffold(
         snapshots = snapshots,
+        sims = sims,
+        detectedCarrier = detectedCarrier,
         modifier = modifier,
-        onSend = { carrier, command ->
+        onSend = { carrier, command, subId ->
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) ==
                 PackageManager.PERMISSION_GRANTED
             ) {
-                onSend(carrier, command)
+                onSend(carrier, command, subId)
             } else {
-                pending = carrier to command
+                pending = Triple(carrier, command, subId)
                 launcher.launch(
-                    arrayOf(Manifest.permission.SEND_SMS, Manifest.permission.RECEIVE_SMS)
+                    arrayOf(
+                        Manifest.permission.SEND_SMS,
+                        Manifest.permission.RECEIVE_SMS,
+                        Manifest.permission.READ_PHONE_STATE,
+                    )
                 )
             }
         },
@@ -96,14 +117,31 @@ fun QueryScreen(
 @Composable
 private fun QueryScaffold(
     snapshots: List<UsageSnapshot>,
-    onSend: (Carrier, String) -> Unit,
+    sims: List<SimCard>,
+    detectedCarrier: Carrier?,
+    onSend: (Carrier, String, Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val spacing = LocalSpacing.current
-    var selectedName by rememberSaveable { mutableStateOf(Carrier.TELECOM.name) }
-    val selected = Carrier.valueOf(selectedName)
+    var selectedName by rememberSaveable { mutableStateOf("") }
+    val selected = runCatching { Carrier.valueOf(selectedName) }.getOrDefault(Carrier.TELECOM)
+    var selectedSubId by rememberSaveable { mutableStateOf(-1) }
     var waitingSince by rememberSaveable { mutableStateOf(0L) }
-    val latest = snapshots.filter { it.carrier == selected }.maxByOrNull { it.fetchedAt }
+
+    LaunchedEffect(sims, detectedCarrier) {
+        if (selectedName.isEmpty()) {
+            selectedName = (detectedCarrier ?: Carrier.TELECOM).name
+        }
+        if (selectedSubId == -1) {
+            selectedSubId = sims.firstOrNull { it.carrier?.name == selectedName }?.subId
+                ?: sims.firstOrNull()?.subId ?: -1
+        }
+    }
+    // 单卡/无卡时走系统默认卡（传 null）；只有检测到多张 SIM 才传具体 subId
+    val subId: Int? = selectedSubId.takeIf { it >= 0 && sims.size > 1 }
+    val latest = snapshots
+        .filter { it.carrier == selected && (subId == null || it.subId == null || it.subId == subId) }
+        .maxByOrNull { it.fetchedAt }
     val waiting = waitingSince > 0 && (latest == null || latest.fetchedAt < waitingSince)
 
     LaunchedEffect(latest?.fetchedAt, waitingSince) {
@@ -122,7 +160,16 @@ private fun QueryScaffold(
             verticalArrangement = Arrangement.spacedBy(spacing.lg),
         ) {
             item(key = "select-title", contentType = "title") {
-                Text("选择运营商", style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xxs)) {
+                    Text("选择运营商", style = MaterialTheme.typography.titleMedium)
+                    if (detectedCarrier != null) {
+                        Text(
+                            text = "已根据 SIM 卡 / 号码自动识别：${detectedCarrier.displayName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
             item(key = "select-row", contentType = "selector") {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
@@ -130,7 +177,10 @@ private fun QueryScaffold(
                         val isSelected = carrier.name == selectedName
                         FilterChip(
                             selected = isSelected,
-                            onClick = { selectedName = carrier.name },
+                            onClick = {
+                                selectedName = carrier.name
+                                sims.firstOrNull { it.carrier == carrier }?.let { selectedSubId = it.subId }
+                            },
                             label = { Text(carrier.displayName) },
                             leadingIcon = if (isSelected) {
                                 {
@@ -142,6 +192,35 @@ private fun QueryScaffold(
                                 }
                             } else null,
                         )
+                    }
+                }
+            }
+            if (sims.size > 1) {
+                item(key = "sim-title", contentType = "title") {
+                    Text("发送 SIM 卡", style = MaterialTheme.typography.titleMedium)
+                }
+                item(key = "sim-row", contentType = "selector") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                        items(sims, key = { it.subId }) { sim ->
+                            val isSelected = selectedSubId == sim.subId
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = {
+                                    selectedSubId = sim.subId
+                                    sim.carrier?.let { selectedName = it.name }
+                                },
+                                label = { Text(sim.displayName) },
+                                leadingIcon = if (isSelected) {
+                                    {
+                                        Icon(
+                                            Icons.Filled.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                        )
+                                    }
+                                } else null,
+                            )
+                        }
                     }
                 }
             }
@@ -161,7 +240,7 @@ private fun QueryScaffold(
                         Button(
                             onClick = {
                                 waitingSince = System.currentTimeMillis()
-                                onSend(selected, selected.dataQuery)
+                                onSend(selected, selected.dataQuery, subId)
                             },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -169,7 +248,7 @@ private fun QueryScaffold(
                             Text(" 发送查询")
                         }
                         OutlinedButton(
-                            onClick = { onSend(selected, selected.balanceQuery) },
+                            onClick = { onSend(selected, selected.balanceQuery, subId) },
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text("查询话费")
@@ -292,7 +371,9 @@ private fun QueryPreview() {
     DataLedgerTheme(dynamicColor = false) {
         QueryScaffold(
             snapshots = listOfNotNull(previewCarriers().firstOrNull()?.snapshot),
-            onSend = { _, _ -> },
+            sims = emptyList(),
+            detectedCarrier = Carrier.TELECOM,
+            onSend = { _, _, _ -> },
         )
     }
 }

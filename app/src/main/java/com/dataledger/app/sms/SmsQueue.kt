@@ -10,6 +10,7 @@ data class PendingSms(
     val sender: String,
     val body: String,
     val receivedAt: Long,
+    val subId: Int? = null,
 )
 
 /**
@@ -46,6 +47,7 @@ object SmsQueue {
                     sender = o.optString("sender"),
                     body = o.optString("body"),
                     receivedAt = o.optLong("receivedAt"),
+                    subId = if (o.isNull("subId")) null else o.optInt("subId"),
                 )
             }
         }.getOrElse { emptyList() }
@@ -59,6 +61,7 @@ object SmsQueue {
                     put("sender", item.sender)
                     put("body", item.body)
                     put("receivedAt", item.receivedAt)
+                    put("subId", item.subId?.let { it } ?: JSONObject.NULL)
                 }
             )
         }

@@ -33,6 +33,7 @@ class LedgerRepository private constructor(context: Context) {
         parsed: SmsParseResult,
         periodKey: String,
         now: Long = System.currentTimeMillis(),
+        subId: Int? = null,
     ) = commit { s ->
         var snapshots = s.snapshots
         var records = s.records
@@ -40,8 +41,12 @@ class LedgerRepository private constructor(context: Context) {
         var recordId = (s.records.maxOfOrNull { it.id } ?: 0L) + 1
 
         if (parsed.items.isNotEmpty()) {
-            val existing = snapshots.firstOrNull { it.carrier == carrier && it.periodKey == periodKey }
-            snapshots = snapshots.filterNot { it.carrier == carrier && it.periodKey == periodKey } +
+            val existing = snapshots.firstOrNull {
+                it.carrier == carrier && it.periodKey == periodKey && it.subId == subId
+            }
+            snapshots = snapshots.filterNot {
+                it.carrier == carrier && it.periodKey == periodKey && it.subId == subId
+            } +
                 UsageSnapshot(
                     id = existing?.id ?: snapshotId++,
                     carrier = carrier,
@@ -52,6 +57,7 @@ class LedgerRepository private constructor(context: Context) {
                     rawBody = parsed.rawBody,
                     balanceYuan = parsed.balanceYuan,
                     aiHint = parsed.aiHint,
+                    subId = subId,
                 )
         }
         if (parsed.isPurchaseAck && parsed.purchaseMB != null) {

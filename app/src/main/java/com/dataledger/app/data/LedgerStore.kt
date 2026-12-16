@@ -43,6 +43,7 @@ class LedgerStore(context: Context) {
                     put("rawBody", s.rawBody)
                     put("balanceYuan", s.balanceYuan?.let { it } ?: JSONObject.NULL)
                     put("aiHint", s.aiHint ?: JSONObject.NULL)
+                    put("subId", s.subId?.let { it } ?: JSONObject.NULL)
                     put("items", JSONArray().apply {
                         s.items.forEach { i ->
                             put(JSONObject().apply {
@@ -96,6 +97,7 @@ class LedgerStore(context: Context) {
             put("intervalHours", state.scheduleConfig.intervalHours)
             put("carrier", state.scheduleConfig.carrier.name)
             put("notifyOnComplete", state.scheduleConfig.notifyOnComplete)
+            put("subId", state.scheduleConfig.subId?.let { it } ?: JSONObject.NULL)
         })
         return root
     }
@@ -131,6 +133,7 @@ class LedgerStore(context: Context) {
                     rawBody = o.optString("rawBody"),
                     balanceYuan = if (o.isNull("balanceYuan")) null else o.optDouble("balanceYuan"),
                     aiHint = if (o.isNull("aiHint")) null else o.optString("aiHint"),
+                    subId = if (o.isNull("subId")) null else o.optInt("subId"),
                 )
             }
         }
@@ -179,6 +182,7 @@ class LedgerStore(context: Context) {
                 intervalHours = s.optInt("intervalHours", 6).coerceIn(1, 24),
                 carrier = runCatching { Carrier.valueOf(s.optString("carrier", "TELECOM")) }.getOrDefault(Carrier.TELECOM),
                 notifyOnComplete = s.optBoolean("notifyOnComplete", true),
+                subId = if (s.isNull("subId")) null else s.optInt("subId"),
             )
         } ?: ScheduleConfig()
         return LedgerState(

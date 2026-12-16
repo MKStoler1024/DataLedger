@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- 短信查询：主动发送查询指令 + 接收运营商回复 -->
     <uses-permission android:name="android.permission.SEND_SMS" />
@@ -9,6 +10,20 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 开机后恢复定时查询 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 双卡识别 / 运营商自动判断 -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <!-- 本机流量监控（特殊权限，需在「使用情况访问」里手动开启） -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Android 11+ 包可见性：流量监控页需要把 uid 映射成 App 名称（仅可见桌面应用） -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"

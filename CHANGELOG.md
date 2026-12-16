@@ -1,5 +1,15 @@
 # 变更记录（遵循 Android-MD3-Knowledge 开发规则：每次改动同步本文件）
 
+## 0.4.0 — 2026-12-16
+- 双卡支持：`SimCards` 读取 SubscriptionManager（运营商名 / MCC-MNC / 号段初判）；查询页与定时查询可选发送 SIM；`SmsManager.createForSubscriptionId` 发送；`SMS_RECEIVED` 取 `subscription` 存快照 subId；同一运营商双卡快照不互覆（按 运营商+subId 分组）。单卡/无卡走系统默认卡，不显示选卡行
+- 运营商自动识别：根据 SIM 卡信息、本机号段自动选中运营商，查询页显示识别来源
+- 资源四分类：流量 / 语音 / 短信 / 宽带（`QuotaItem.category()`），首页分类 chips 过滤并按类汇总
+- 「流水」改为「监控」：NetworkStatsManager 读取本机移动流量总量与 App 排行（PACKAGE_USAGE_STATS + 使用情况访问授权引导 + `<queries>` 包可见性），保留套餐外购买记录（手动记账/删除撤销）
+- 首页 UI 重做：Hero 卡（displayMedium + 进度 + 已用/总量/结转三项）、分类 chips、双卡区分运营商卡、明细分组卡片
+- 结算日改为 M3 DatePickerDialog 日历选择（替代 Slider）；初始日期按 UTC 零点计算，取 dayOfMonth 限制 1–28
+- 真机验证（RMX6699 / Android 17）：Monitor 读到系统用量 123.05GB；查询页显示 SIM1/SIM2 选卡与“已根据 SIM 卡/号码自动识别：中国电信”；日期选择器正常弹出；全程无 ANR
+
+
 ## 0.3.0 — 2026-12-16
 - 修复长短信分片：按发件人拼接 PDU 分片后再解析（真机 5 片/302 字验证：AI 解析 6 条、含结转/AI 提示）
 - 修复 ANR：SMS 广播只入队 `SmsQueue` + 入队 WorkManager，AI 调用移到 `SmsProcessWorker`；发送短信/写盘也移出主线程；AI 读取超时放宽到 60s 并加失败日志

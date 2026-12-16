@@ -14,6 +14,8 @@ import com.dataledger.app.data.ScheduleConfig
 import com.dataledger.app.data.UiConfig
 import com.dataledger.app.data.LedgerState
 import com.dataledger.app.ledger.LedgerEngine
+import com.dataledger.app.monitor.LocalUsageReader
+import com.dataledger.app.monitor.LocalUsageResult
 import com.dataledger.app.sms.QueryScheduler
 import com.dataledger.app.sms.SmsQuery
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -79,16 +82,36 @@ class LedgerViewModel(application: Application) : AndroidViewModel(application) 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val _localUsage = MutableStateFlow<LocalUsageResult?>(null)
+    val localUsage: StateFlow<LocalUsageResult?> = _localUsage.asStateFlow()
+
+    /** 读取本机系统移动流量（需「使用情况访问」权限；无权限时返回 NoPermission 由 UI 引导授权） */
+    fun refreshLocalUsage() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val state = repo.state.value
+            val engine = LedgerEngine()
+            val resetDay = state.plan(Carrier.TELECOM).resetDay
+            val now = System.currentTimeMillis()
+            val periodKey = engine.currentPeriod(now, resetDay)
+            val (start, end) = engine.periodRange(periodKey, resetDay)
+            _localUsage.value = LocalUsageReader.queryMobile(
+                getApplication<Application>(),
+                start,
+                now.coerceAtMost(end),
+            )
+        }
+    }
+
     fun retry() {
         retry.value++
     }
 
-    fun sendSms(context: Context, carrier: Carrier, command: String) {
+    fun sendSms(context: Context, carrier: Carrier, command: String, subId: Int? = null) {
         val appContext = context.applicationContext
         // SmsManager 调用/OEM 实现可能阻塞，不能在主线程执行
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                SmsQuery.sendQuery(appContext, carrier, command)
+                SmsQuery.sendQuery(appContext, carrier, command, subId)
                 _messages.tryEmit("已发送 $command → ${carrier.smsNumber}")
             } catch (e: Exception) {
                 _messages.tryEmit("短信发送失败：${e.message ?: "请检查短信权限"}")

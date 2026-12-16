@@ -3,36 +3,69 @@ package com.dataledger.app.ui.screen
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.DataUsage
+import androidx.compose.material.icons.outlined.SimCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.dataledger.app.data.QuotaItem
+import com.dataledger.app.data.UsageCategory
+import com.dataledger.app.data.category
 import com.dataledger.app.ledger.CarrierDashboard
+import com.dataledger.app.ledger.LedgerEngine
+import com.dataledger.app.ledger.QuotaSummary
+import com.dataledger.app.sms.SimCard
+import com.dataledger.app.sms.SimCards
 import com.dataledger.app.ui.DashboardUiState
-import com.dataledger.app.ui.components.CarrierCard
 import com.dataledger.app.ui.components.EmptyState
 import com.dataledger.app.ui.components.ErrorState
 import com.dataledger.app.ui.components.LoadingView
 import com.dataledger.app.ui.components.QuotaItemRow
-import com.dataledger.app.ui.components.TotalQuotaCard
 import com.dataledger.app.ui.preview.previewCarriers
 import com.dataledger.app.ui.theme.DataLedgerTheme
 import com.dataledger.app.ui.theme.LocalSpacing
+import com.dataledger.app.ui.util.formatMB
+import com.dataledger.app.ui.util.formatMinutes
 
-// material3 1.5.0 中 TopAppBar 为 ExperimentalMaterial3Api（知识库版本快照 2026-12-07）
+// TopAppBar 在 material3 1.5.0 中为 ExperimentalMaterial3Api（知识库版本快照 2026-12-07）
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -41,9 +74,29 @@ fun DashboardScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val sims = remember { SimCards.active(context) }
+    val periodLabel = (state as? DashboardUiState.Content)?.carriers?.firstOrNull()?.periodKey
+        ?.let { "$it 账期" } ?: "运营商短信账本"
+
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text("流量账本") }) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("流量账本")
+                        Text(
+                            text = if (sims.isNotEmpty()) sims.joinToString(" / ") { it.displayName } else periodLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+            )
+        },
         floatingActionButton = {
             if (state is DashboardUiState.Content) {
                 FloatingActionButton(onClick = onNavigateToQuery) {
@@ -62,18 +115,40 @@ fun DashboardScreen(
                     onAction = onNavigateToQuery,
                 )
                 is DashboardUiState.Error -> ErrorState(message = state.message, onRetry = onRetry)
-                is DashboardUiState.Content -> DashboardContent(state.carriers)
+                is DashboardUiState.Content -> DashboardContent(carriers = state.carriers, sims = sims)
             }
         }
     }
 }
 
+private fun simLabel(sims: List<SimCard>, subId: Int?): String? {
+    if (subId == null) return null
+    val sim = sims.firstOrNull { it.subId == subId }
+    return if (sim != null) "卡${sim.slotIndex + 1}" else "卡"
+}
+
 @Composable
-private fun DashboardContent(carriers: List<CarrierDashboard>) {
+private fun DashboardContent(carriers: List<CarrierDashboard>, sims: List<SimCard>) {
     val spacing = LocalSpacing.current
-    val totalRemaining = carriers.sumOf { it.summary.remainingMB }
-    val totalUsed = carriers.sumOf { it.summary.usedMB }
-    val total = carriers.sumOf { it.summary.totalMB }
+    val engine = remember { LedgerEngine() }
+    var categoryName by rememberSaveable { mutableStateOf("ALL") }
+    val selectedCategory = categoryName.takeIf { it != "ALL" }?.let { UsageCategory.valueOf(it) }
+
+    val rows = remember(carriers, selectedCategory) {
+        carriers.map { d ->
+            val all = d.snapshot?.items.orEmpty()
+            val items = if (selectedCategory == null) all else all.filter { it.category() == selectedCategory }
+            Triple(d, engine.summarizeItems(items, d.summary.purchaseMB), items)
+        }
+    }
+    val summaries = rows.map { it.second }
+    val totalRemainingMB = summaries.sumOf { it.remainingMB }
+    val totalUsedMB = summaries.sumOf { it.usedMB }
+    val totalMB = summaries.sumOf { it.totalMB }
+    val carryoverRemaining = summaries.sumOf { it.carryoverRemainingMB }
+    val voiceTotal = summaries.sumOf { it.voiceTotalMinutes }
+    val voiceUsed = summaries.sumOf { it.voiceUsedMinutes }
+    val totalPurchase = summaries.sumOf { it.purchaseMB }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -85,28 +160,278 @@ private fun DashboardContent(carriers: List<CarrierDashboard>) {
         ),
         verticalArrangement = Arrangement.spacedBy(spacing.sm),
     ) {
-        item(key = "total", contentType = "total") {
-            TotalQuotaCard(remainingMB = totalRemaining, usedMB = totalUsed, totalMB = total)
+        item(key = "hero", contentType = "hero") {
+            HeroCard(
+                category = selectedCategory,
+                remainingMB = totalRemainingMB,
+                usedMB = totalUsedMB,
+                totalMB = totalMB,
+                carryoverRemainingMB = carryoverRemaining,
+                voiceTotal = voiceTotal,
+                voiceUsed = voiceUsed,
+                purchaseMB = totalPurchase,
+            )
         }
-        carriers.forEach { carrier ->
-            item(key = "card-${carrier.carrier.name}", contentType = "carrier") {
-                CarrierCard(dashboard = carrier)
+
+        item(key = "categories", contentType = "chips") {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                val options = listOf<UsageCategory?>(null) + UsageCategory.entries
+                items(options, key = { it?.name ?: "ALL" }) { category ->
+                    val selected = selectedCategory == category
+                    FilterChip(
+                        selected = selected,
+                        onClick = { categoryName = category?.name ?: "ALL" },
+                        label = { Text(category?.label ?: "全部") },
+                        leadingIcon = if (selected) {
+                            {
+                                Icon(
+                                    Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(FilterChipDefaults.IconSize),
+                                )
+                            }
+                        } else null,
+                    )
+                }
             }
-            val snapshot = carrier.snapshot ?: return@forEach
-            item(key = "header-${carrier.carrier.name}", contentType = "header") {
+        }
+
+        rows.forEach { (dashboard, summary, items) ->
+            val sim = simLabel(sims, dashboard.simSubId)
+            item(key = "carrier-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "carrier") {
+                CarrierSummaryCard(dashboard = dashboard, summary = summary, simLabel = sim)
+            }
+            item(key = "header-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "header") {
                 Text(
-                    text = "${carrier.carrier.displayName} · 套餐明细",
+                    text = buildString {
+                        append(dashboard.carrier.displayName)
+                        sim?.let { append(" · ").append(it) }
+                        append(" · 套餐明细")
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = spacing.sm),
                 )
             }
-            itemsIndexed(
-                items = snapshot.items,
-                key = { index, item -> "${carrier.carrier.name}-${snapshot.id}-$index-${item.resource}" },
-                contentType = { _, item -> if (item.isVoice) "voice" else "data" },
-            ) { _, item ->
-                QuotaItemRow(item = item)
+            item(key = "details-${dashboard.carrier.name}-${dashboard.simSubId}", contentType = "details") {
+                if (items.isEmpty()) {
+                    Text(
+                        text = if (dashboard.snapshot == null) "还没有查询数据"
+                        else "该分类下暂无套餐数据",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = spacing.sm),
+                    )
+                } else {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(modifier = Modifier.padding(horizontal = spacing.lg, vertical = spacing.xs)) {
+                            items.forEachIndexed { index, item ->
+                                if (index > 0) HorizontalDivider()
+                                QuotaItemRow(item = item)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroCard(
+    category: UsageCategory?,
+    remainingMB: Double,
+    usedMB: Double,
+    totalMB: Double,
+    carryoverRemainingMB: Double,
+    voiceTotal: Double,
+    voiceUsed: Double,
+    purchaseMB: Double,
+) {
+    val spacing = LocalSpacing.current
+    val isVoice = category == UsageCategory.VOICE
+    val isOther = category == UsageCategory.SMS || category == UsageCategory.BROADBAND
+    val mainText = when {
+        isOther -> "—"
+        isVoice -> formatMinutes((voiceTotal - voiceUsed).coerceAtLeast(0.0))
+        else -> formatMB(remainingMB)
+    }
+    val usedText = when {
+        isOther -> "—"
+        isVoice -> formatMinutes(voiceUsed)
+        else -> formatMB(usedMB)
+    }
+    val totalText = when {
+        isOther -> "—"
+        isVoice -> formatMinutes(voiceTotal)
+        else -> formatMB(totalMB)
+    }
+    val progress = when {
+        isOther -> 0f
+        isVoice -> if (voiceTotal > 0) (voiceUsed / voiceTotal).coerceIn(0.0, 1.0).toFloat() else 0f
+        else -> if (totalMB > 0) (usedMB / totalMB).coerceIn(0.0, 1.0).toFloat() else 0f
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(spacing.sm),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (category == null) "本月剩余流量" else "${category.label}剩余",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(mainText, style = MaterialTheme.typography.displayMedium)
+                }
+                Surface(
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(spacing.fabClearance),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Outlined.DataUsage,
+                            contentDescription = null,
+                            modifier = Modifier.padding(spacing.lg),
+                        )
+                    }
+                }
+            }
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = "本月已用比例" },
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.xl),
+            ) {
+                MiniStat("已用", usedText)
+                MiniStat("总量", totalText)
+                if (category == null || category == UsageCategory.DATA) {
+                    MiniStat("结转剩余", formatMB(carryoverRemainingMB))
+                }
+            }
+            if (category == null && purchaseMB > 0) {
+                Text(
+                    text = "本账期套餐外购买 ${formatMB(purchaseMB)}",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniStat(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun CarrierSummaryCard(
+    dashboard: CarrierDashboard,
+    summary: QuotaSummary,
+    simLabel: String?,
+) {
+    val spacing = LocalSpacing.current
+    val s = summary
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(spacing.xs),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Outlined.SimCard,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(modifier = Modifier.weight(1f).padding(start = spacing.sm)) {
+                    Text(
+                        text = buildString {
+                            append(dashboard.carrier.displayName)
+                            simLabel?.let { append(" · ").append(it) }
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        text = buildString {
+                            if (dashboard.isStale) append("上期数据 · 需重新查询")
+                            else append("账期 ${dashboard.periodKey}")
+                            if (s.purchaseMB > 0) append(" · 套餐外购买 ${formatMB(s.purchaseMB)}")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (dashboard.isStale) MaterialTheme.colorScheme.error
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (s.totalMB > 0) {
+                Text("${formatMB(s.remainingMB)} 剩余", style = MaterialTheme.typography.headlineMedium)
+                LinearProgressIndicator(
+                    progress = { (s.usedMB / s.totalMB).coerceIn(0.0, 1.0).toFloat() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = spacing.xs)
+                        .semantics { contentDescription = "${dashboard.carrier.displayName}套餐已用比例" },
+                )
+                Text(
+                    text = "已用 ${formatMB(s.usedMB)} / 总量 ${formatMB(s.totalMB)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (s.carryoverTotalMB > 0) {
+                    Text(
+                        text = "含上月结转 ${formatMB(s.carryoverTotalMB)}，剩余 ${formatMB(s.carryoverRemainingMB)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (s.voiceTotalMinutes > 0) {
+                Text(
+                    text = "通话已用 ${formatMinutes(s.voiceUsedMinutes)} / ${formatMinutes(s.voiceTotalMinutes)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (s.totalMB == 0.0 && s.voiceTotalMinutes == 0.0 && s.itemCount == 0) {
+                Text(
+                    text = "该分类下暂无数据",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val hint = dashboard.snapshot?.aiHint
+            if (!hint.isNullOrBlank()) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(top = spacing.xs),
+                ) {
+                    Text(
+                        text = "AI 提示：$hint",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(spacing.sm),
+                    )
+                }
             }
         }
     }

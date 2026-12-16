@@ -46,7 +46,7 @@ class SmsProcessWorker(
 
                 val resetDay = repo.state.value.plan(parsed.carrier).resetDay
                 val periodKey = engine.currentPeriod(sms.receivedAt, resetDay)
-                repo.ingestSms(parsed.carrier, parsed, periodKey, sms.receivedAt)
+                repo.ingestSms(parsed.carrier, parsed, periodKey, sms.receivedAt, sms.subId)
 
                 if (parsed.items.isNotEmpty() && repo.state.value.scheduleConfig.notifyOnComplete) {
                     repo.state.value.snapshots

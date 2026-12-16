@@ -38,7 +38,25 @@ data class QuotaItem(
     val overage: Double get() = (used - total).coerceAtLeast(0.0)
 }
 
-/** 一次短信查询得到的完整快照（同运营商同账期覆盖保存，避免重复累加） */
+/** 套餐资源的业务分类（用于首页分类筛选与汇总） */
+enum class UsageCategory(val label: String) {
+    DATA("流量"),
+    VOICE("语音"),
+    SMS("短信"),
+    BROADBAND("宽带"),
+}
+
+fun QuotaItem.category(): UsageCategory {
+    val text = resource + packageName
+    return when {
+        isVoice || unit == "分钟" || text.contains("通话") || text.contains("语音") -> UsageCategory.VOICE
+        text.contains("短信") -> UsageCategory.SMS
+        text.contains("宽带") -> UsageCategory.BROADBAND
+        else -> UsageCategory.DATA
+    }
+}
+
+/** 一次短信查询得到的完整快照（同运营商同账期同卡覆盖保存，避免重复累加） */
 data class UsageSnapshot(
     val id: Long,
     val carrier: Carrier,
@@ -50,6 +68,8 @@ data class UsageSnapshot(
     val balanceYuan: Double? = null,
     /** AI 生成的配文提示（可选） */
     val aiHint: String? = null,
+    /** 来源 SIM 的 subscriptionId（双卡区分；null 表示未知/默认卡） */
+    val subId: Int? = null,
 )
 
 enum class RecordKind(val label: String) {
@@ -95,6 +115,8 @@ data class ScheduleConfig(
     val intervalHours: Int = 6,
     val carrier: Carrier = Carrier.TELECOM,
     val notifyOnComplete: Boolean = true,
+    /** 定时查询使用的 SIM；null = 系统默认卡 */
+    val subId: Int? = null,
 ) {
     companion object {
         val INTERVAL_OPTIONS = listOf(1, 3, 6, 12, 24)

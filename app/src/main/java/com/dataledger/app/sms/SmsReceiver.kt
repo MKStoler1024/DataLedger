@@ -30,7 +30,9 @@ class SmsReceiver : BroadcastReceiver() {
         if (bodies.isEmpty()) return
 
         val now = System.currentTimeMillis()
-        val pending = bodies.map { (sender, body) -> PendingSms(sender, body, now) }
+        // 双卡：广播 extras 里的 subscription 即接收该短信的 SIM subscriptionId
+        val subId = intent.getIntExtra("subscription", -1).takeIf { it >= 0 }
+        val pending = bodies.map { (sender, body) -> PendingSms(sender, body, now, subId) }
         val appContext = context.applicationContext
 
         SmsQueue.enqueue(appContext, pending)
